@@ -13,3 +13,6 @@ plugins/*/libs/
 .DS_Store
 Thumbs.db
 .codegraph/
+
+# 临时传输目录
+.uploads/
