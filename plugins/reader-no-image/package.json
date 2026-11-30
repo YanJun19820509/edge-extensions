@@ -1,0 +1,10 @@
+{
+  "name": "reader-no-image",
+  "version": "1.2.0",
+  "private": true,
+  "description": "无图阅读模式：把当前网页转换为只保留正文的阅读视图",
+  "extension": {
+    "shared": [],
+    "vendor": []
+  }
+}

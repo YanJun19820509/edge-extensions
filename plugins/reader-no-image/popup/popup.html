@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>无图阅读模式</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="header">
+        <div class="logo">
+          <img src="../assets/icon32.png" alt="" width="24" height="24" />
+          <div>
+            <h1>无图阅读模式</h1>
+            <p id="status" class="status">正在检测当前页面…</p>
+          </div>
+        </div>
+      </header>
+
+      <button id="toggle" class="toggle" type="button">进入无图阅读模式</button>
+      <p id="hint" class="hint"></p>
+
+      <div class="shortcut-row">
+        <span class="label">快捷键</span>
+        <div class="shortcut">
+          <span id="shortcut-value">Alt + R</span>
+          <button id="shortcut-settings" type="button">设置</button>
+        </div>
+      </div>
+
+      <section class="settings" id="settings">
+        <div class="row">
+          <span class="label">字号</span>
+          <div class="stepper">
+            <button id="font-dec" type="button" aria-label="减小字号">A−</button>
+            <span id="font-value">18</span>
+            <button id="font-inc" type="button" aria-label="增大字号">A+</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <span class="label">主题</span>
+          <div class="themes" id="themes">
+            <button type="button" data-theme="light">日间</button>
+            <button type="button" data-theme="sepia">护眼</button>
+            <button type="button" data-theme="dark">夜间</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <span class="label">版宽</span>
+          <div class="themes" id="widths">
+            <button type="button" data-width="normal">标准</button>
+            <button type="button" data-width="wide">宽屏</button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">进入后会自动过滤图片、视频与杂乱版面</footer>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

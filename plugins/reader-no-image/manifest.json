@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "无图阅读模式",
+  "version": "1.2.0",
+  "description": "一键把当前网页转换为专注的无图阅读模式：去掉图片、视频、广告与杂乱版面，只保留正文。",
+  "minimum_chrome_version": "102",
+  "icons": {
+    "16": "assets/icon16.png",
+    "32": "assets/icon32.png",
+    "48": "assets/icon48.png",
+    "128": "assets/icon128.png"
+  },
+  "action": {
+    "default_title": "无图阅读模式（左键切换）",
+    "default_icon": {
+      "16": "assets/icon16.png",
+      "32": "assets/icon32.png",
+      "48": "assets/icon48.png",
+      "128": "assets/icon128.png"
+    }
+  },
+  "options_ui": {
+    "page": "popup/popup.html",
+    "open_in_tab": true
+  },
+  "permissions": ["activeTab", "scripting", "storage", "contextMenus"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*", "file:///*"],
+      "js": ["content/reader.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "toggle-reader": {
+      "suggested_key": {
+        "default": "Alt+R"
+      },
+      "description": "切换无图阅读模式"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "edge-extension-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Edge 浏览器扩展插件集合（多插件单仓库）",
+  "workspaces": [
+    "plugins/*"
+  ],
+  "scripts": {
+    "sync": "node scripts/build.mjs sync",
+    "package": "node scripts/build.mjs package"
+  },
+  "devDependencies": {
+    "archiver": "^7.0.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

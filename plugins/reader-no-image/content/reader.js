@@ -1,0 +1,840 @@
+/**
+ * 无图阅读模式 —— 内容脚本
+ *
+ * 负责：
+ * 1. 从当前页面中提取正文（类 Readability 的轻量评分算法）
+ * 2. 移除图片、视频、SVG、iframe、Canvas 及背景图等媒体元素
+ * 3. 在 Shadow DOM 中渲染沉浸式阅读视图，隔离页面自身样式
+ */
+(function () {
+  'use strict';
+
+  const runtimeId = (chrome.runtime && chrome.runtime.id) || '';
+  if (window.__IFR_LOADED__ && window.__IFR_RUNTIME_ID__ === runtimeId) return;
+  window.__IFR_LOADED__ = true;
+  window.__IFR_RUNTIME_ID__ = runtimeId;
+
+  // 清理扩展重载后残留的旧阅读视图
+  document.querySelectorAll('#ifr-reader-host').forEach((el) => el.remove());
+
+  const HOST_ID = 'ifr-reader-host';
+  const DEFAULT_SETTINGS = { fontSize: 18, theme: 'light', width: 'normal' };
+
+  const THEMES = ['light', 'sepia', 'dark'];
+  const THEME_LABELS = { light: '日间', sepia: '护眼', dark: '夜间' };
+  const FONT_MIN = 14;
+  const FONT_MAX = 30;
+  const WIDTH_MAP = { normal: '720px', wide: '960px' };
+
+  const NOISE_RE =
+    /(^|[\s_-])(nav|navbar|menu|sidebar|side|footer|header|comment|comments|share|social|related|recommend|ads?|adv|advert|banner|promo|cookie|popup|modal|subscribe|newsletter|breadcrumb|pagination|pager|toolbar|topbar|masthead|logo|search|login|signin|signup|download|qrcode)([\s_-]|$)/i;
+
+  const DROP_SELECTOR = [
+    'script',
+    'style',
+    'noscript',
+    'template',
+    'iframe',
+    'frame',
+    'frameset',
+    'object',
+    'embed',
+    'video',
+    'audio',
+    'canvas',
+    'svg',
+    'img',
+    'picture',
+    'source',
+    'track',
+    'map',
+    'area',
+    'form',
+    'button',
+    'input',
+    'select',
+    'textarea',
+    'option',
+    'nav',
+    'aside',
+    'footer',
+    'dialog',
+    'link',
+    'meta',
+    'base',
+    '[role="navigation"]',
+    '[role="banner"]',
+    '[role="complementary"]',
+    '[role="search"]',
+    '[aria-hidden="true"]',
+  ].join(',');
+
+  let settings = Object.assign({}, DEFAULT_SETTINGS);
+  let active = false;
+  let opening = false;
+  let lastToggleAt = 0;
+  let hostEl = null;
+  let shadowRoot = null;
+  let keyHandler = null;
+  let savedBodyOverflow = '';
+  let savedHtmlOverflow = '';
+
+  try {
+    chrome.storage.sync.get(DEFAULT_SETTINGS, (stored) => {
+      if (stored) settings = Object.assign({}, DEFAULT_SETTINGS, stored);
+    });
+  } catch (err) {
+    /* 扩展上下文失效时忽略 */
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 正文提取                                                            */
+  /* ------------------------------------------------------------------ */
+
+  // 深层克隆时直接丢弃的标签（含图片、视频、播放器等媒体与交互控件）
+  const DROP_TAGS = new Set([
+    'SCRIPT',
+    'STYLE',
+    'NOSCRIPT',
+    'TEMPLATE',
+    'IFRAME',
+    'FRAME',
+    'FRAMESET',
+    'OBJECT',
+    'EMBED',
+    'VIDEO',
+    'AUDIO',
+    'CANVAS',
+    'SVG',
+    'IMG',
+    'PICTURE',
+    'SOURCE',
+    'TRACK',
+    'MAP',
+    'AREA',
+    'FORM',
+    'BUTTON',
+    'INPUT',
+    'SELECT',
+    'TEXTAREA',
+    'OPTION',
+    'NAV',
+    'ASIDE',
+    'FOOTER',
+    'DIALOG',
+    'LINK',
+    'META',
+    'BASE',
+  ]);
+  // 各站点自定义组件中的媒体/按钮，如 msn 的 cp-article-image、fluent-button
+  const DROP_TAG_PATTERN = /-IMAGE$|-VIDEO$|-PLAYER$|-BUTTON$/;
+
+  function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  function textOf(el) {
+    return (el.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function punctuationCount(text) {
+    const matched = text.match(/[，。；：！？、,;.!?]/g);
+    return matched ? matched.length : 0;
+  }
+
+  /** 统计节点（含 Shadow DOM）内的文本量 */
+  function measureText(node) {
+    let total = 0;
+    const walk = (n) => {
+      if (!n) return;
+      if (n.nodeType === 3) {
+        total += (n.nodeValue || '').trim().length;
+        return;
+      }
+      if (n.nodeType === 11) {
+        for (const child of n.childNodes) walk(child);
+        return;
+      }
+      if (n.nodeType !== 1) return;
+      if (n.shadowRoot) walk(n.shadowRoot);
+      for (const child of n.childNodes) walk(child);
+    };
+    walk(node);
+    return total;
+  }
+
+  /** 统计页面（含 Shadow DOM）中已渲染的文本量，用于等待异步渲染完成 */
+  function deepTextLength() {
+    return Math.min(measureText(document.body), 4000);
+  }
+
+  /**
+   * 优先在实时 DOM 中挑选「当前正在阅读」的 article。
+   * 很多站点（如 MSN）会在正文下方预加载下一篇长文，纯文本量评分会误选，
+   * 这里用「距离视口最近 + 文本量」来定位当前文章。
+   */
+  function pickLiveArticle() {
+    const groups = [
+      ['article', '[itemprop="articleBody"]'],
+      ['main', '[role="main"]'],
+    ];
+    const viewport = window.innerHeight || 800;
+
+    for (const group of groups) {
+      let best = null;
+      let bestRank = Infinity;
+
+      for (const selector of group) {
+        for (const el of document.querySelectorAll(selector)) {
+          const length = measureText(el);
+          if (length < 200) continue;
+
+          const rect = el.getBoundingClientRect();
+          if (!rect.width || !rect.height) continue;
+
+          let distance = 0;
+          if (rect.top > viewport) distance = rect.top - viewport;
+          else if (rect.bottom < 0) distance = -rect.bottom;
+
+          // 距离越近越优先，文本量作为轻微加权
+          const rank = distance - Math.min(length, 4000) / 200;
+          if (rank < bestRank) {
+            bestRank = rank;
+            best = el;
+          }
+        }
+      }
+
+      if (best) return best;
+    }
+    return null;
+  }
+
+  /** 等待页面正文渲染稳定（应对 MSN 这类纯前端渲染站点） */
+  async function waitForStableContent(timeout = 2000) {
+    if (document.readyState !== 'complete') {
+      await Promise.race([
+        new Promise((resolve) => window.addEventListener('load', resolve, { once: true })),
+        sleep(Math.min(timeout, 1000)),
+      ]);
+    }
+
+    const start = Date.now();
+    let last = -1;
+    let stableTicks = 0;
+    while (Date.now() - start < timeout) {
+      const length = deepTextLength();
+      if (length > 0 && length === last) {
+        stableTicks += 1;
+        if (stableTicks >= 2) return;
+      } else {
+        stableTicks = 0;
+      }
+      last = length;
+      await sleep(120);
+    }
+  }
+
+  function shouldDropElement(el) {
+    if (DROP_TAGS.has(el.tagName)) return true;
+    if (DROP_TAG_PATTERN.test(el.tagName)) return true;
+    if (el.hasAttribute('hidden')) return true;
+    if (el.getAttribute('aria-hidden') === 'true') return true;
+    const style = el.getAttribute('style') || '';
+    if (/display\s*:\s*none|visibility\s*:\s*hidden/i.test(style)) return true;
+    return false;
+  }
+
+  /**
+   * 深度克隆节点：展开 Shadow DOM、拍平自定义元素，并在此过程中丢弃图片等媒体。
+   * 自定义元素会降级为 div，避免其在阅读视图内再次升级渲染出图片或广告。
+   */
+  function cloneDeep(node) {
+    if (!node) return null;
+    if (node.nodeType === 3) return document.createTextNode(node.nodeValue || '');
+    if (node.nodeType !== 1) return null;
+    if (shouldDropElement(node)) return null;
+
+    const tag = node.tagName;
+    const isCustom = tag.includes('-');
+    const flatten = isCustom || tag === 'BODY' || tag === 'HTML';
+    const clone = document.createElement(flatten ? 'div' : tag.toLowerCase());
+
+    // 保留 class / id 供噪声过滤使用；阅读视图不受页面样式影响
+    const className = node.getAttribute('class');
+    if (className) clone.setAttribute('class', className);
+    const id = node.getAttribute('id');
+    if (id) clone.setAttribute('id', id);
+
+    if (tag === 'A') {
+      const href = node.getAttribute('href');
+      if (href && !/^\s*javascript:/i.test(href)) clone.setAttribute('href', href);
+    }
+    if (tag === 'TD' || tag === 'TH') {
+      for (const attr of ['colspan', 'rowspan']) {
+        const value = node.getAttribute(attr);
+        if (value) clone.setAttribute(attr, value);
+      }
+    }
+
+    const appendChildren = (parent) => {
+      for (const child of parent.childNodes) {
+        if (child.nodeType === 1 && child.tagName === 'SLOT') {
+          // slot 有分配内容时取 light DOM 内容，否则取默认内容
+          const assigned =
+            typeof child.assignedNodes === 'function' ? child.assignedNodes({ flatten: true }) : [];
+          const nodes = assigned.length ? assigned : Array.from(child.childNodes);
+          for (const assignedNode of nodes) {
+            const cloned = cloneDeep(assignedNode);
+            if (cloned) clone.appendChild(cloned);
+          }
+          continue;
+        }
+        const cloned = cloneDeep(child);
+        if (cloned) clone.appendChild(cloned);
+      }
+    };
+
+    // 优先展开 shadow DOM（其内部才是组件真实内容）
+    appendChildren(node.shadowRoot || node);
+
+    return clone;
+  }
+
+  function buildContentClone() {
+    const container = document.createElement('div');
+    if (!document.body) return container;
+    for (const child of document.body.childNodes) {
+      const cloned = cloneDeep(child);
+      if (cloned) container.appendChild(cloned);
+    }
+    return container;
+  }
+
+  /** 统计页面（含 Shadow DOM）中的图片 / 视频等媒体数量 */
+  function countMediaDeep() {
+    let count = 0;
+    const walk = (node) => {
+      if (!node) return;
+      if (node.nodeType === 11) {
+        for (const child of node.childNodes) walk(child);
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      if (/^(IMG|PICTURE|VIDEO|AUDIO|CANVAS)$/.test(node.tagName)) count += 1;
+      if (node.shadowRoot) walk(node.shadowRoot);
+      for (const child of node.childNodes) walk(child);
+    };
+    if (document.body) walk(document.body);
+    return count;
+  }
+
+  function scoreCandidates(root) {
+    const scores = new Map();
+    const longParagraphCount = new Map();
+    const paragraphs = root.querySelectorAll('p, pre, blockquote, li');
+
+    for (const p of paragraphs) {
+      const text = textOf(p);
+      if (text.length < 20) continue;
+      const baseScore = 1 + text.length / 80 + punctuationCount(text) * 0.5;
+      const isLong = text.length >= 80;
+
+      let el = p.parentElement;
+      let level = 0;
+      while (el && level < 6) {
+        scores.set(el, (scores.get(el) || 0) + baseScore / (level + 1));
+        if (isLong) longParagraphCount.set(el, (longParagraphCount.get(el) || 0) + 1);
+        el = el.parentElement;
+        level += 1;
+      }
+    }
+
+    let best = null;
+    let bestScore = 0;
+
+    for (const [el, rawScore] of scores) {
+      // 卡片流 / 推荐列表通常由大量短句组成，用长段落数量排除
+      if ((longParagraphCount.get(el) || 0) < 2) continue;
+
+      let score = rawScore;
+      const allText = textOf(el);
+      if (!allText) continue;
+
+      const paragraphCount = el.querySelectorAll('p').length || 1;
+      if (allText.length / paragraphCount < 40) score *= 0.4;
+
+      let linkLength = 0;
+      for (const link of el.querySelectorAll('a')) linkLength += textOf(link).length;
+      const linkDensity = allText.length ? linkLength / allText.length : 1;
+      score *= Math.max(0.05, 1 - linkDensity);
+
+      if (el.tagName === 'ARTICLE' || el.tagName === 'MAIN') score *= 1.5;
+
+      const hint = ((el.id || '') + ' ' + (typeof el.className === 'string' ? el.className : '')).toLowerCase();
+      if (/article|post|content|entry|main|story|text|正文/.test(hint)) score *= 1.2;
+      if (/comment|sidebar|footer|header|nav|menu|related|recommend|share|feed|rail|card|widget|promo/.test(hint)) score *= 0.5;
+
+      score += Math.min(paragraphCount, 30) * 0.3;
+
+      if (score > bestScore) {
+        bestScore = score;
+        best = el;
+      }
+    }
+
+    return { node: best, score: bestScore };
+  }
+
+  function normalizeTitle(text) {
+    return (text || '').replace(/\s+/g, '').toLowerCase();
+  }
+
+  function pickTitle() {
+    const og = document.querySelector('meta[property="og:title"]');
+    const h1 = document.querySelector('article h1, main h1, h1');
+    const value = (og && og.content) || (h1 && textOf(h1)) || document.title || '';
+    return value.replace(/\s+/g, ' ').trim();
+  }
+
+  function sanitizeContent(root, title) {
+    root.querySelectorAll(DROP_SELECTOR).forEach((el) => el.remove());
+
+    // 按 class / id 去掉常见的侧栏、推荐、广告区块
+    root.querySelectorAll('div, section, ul, ol, header, span, table').forEach((el) => {
+      const marker = ((el.id || '') + ' ' + (typeof el.className === 'string' ? el.className : '')).trim();
+      if (!marker) return;
+      if (NOISE_RE.test(marker) && textOf(el).length < 1200) el.remove();
+    });
+
+    // 去掉标题重复项
+    const normalizedTitle = normalizeTitle(title);
+    if (normalizedTitle) {
+      const headings = root.querySelectorAll('h1, h2');
+      for (const heading of headings) {
+        if (normalizeTitle(textOf(heading)) === normalizedTitle) {
+          heading.remove();
+          break;
+        }
+      }
+    }
+
+    // 清理空块（自底向上，避免误删容器）
+    const blocks = Array.from(root.querySelectorAll('p, div, section, li, ul, ol, blockquote, figure, header, footer'));
+    for (let i = blocks.length - 1; i >= 0; i -= 1) {
+      const el = blocks[i];
+      if (!el.isConnected) continue;
+      if (!textOf(el) && !el.querySelector('br, hr, table')) el.remove();
+    }
+
+    root.querySelectorAll('figure').forEach((figure) => {
+      if (!textOf(figure)) figure.remove();
+    });
+
+    // 链接改为新标签页打开，移除 javascript: 链接
+    root.querySelectorAll('a[href]').forEach((a) => {
+      const href = a.getAttribute('href') || '';
+      if (/^\s*javascript:/i.test(href)) a.removeAttribute('href');
+      a.setAttribute('target', '_blank');
+      a.setAttribute('rel', 'noopener noreferrer');
+    });
+
+    return root;
+  }
+
+  async function extractArticle() {
+    await waitForStableContent();
+
+    const mediaCount = countMediaDeep();
+    const title = pickTitle();
+    const fallback = { title, html: '', textLength: 0, mediaCount };
+
+    if (!document.body) return fallback;
+
+    const buildResult = (node) => {
+      const cloned = cloneDeep(node);
+      if (!cloned) return null;
+      sanitizeContent(cloned, title);
+      const textLength = textOf(cloned).length;
+      if (textLength < 120) return null;
+      return { title, html: cloned.innerHTML, textLength, mediaCount };
+    };
+
+    // 优先使用页面中「当前正在阅读」的 article 元素
+    const liveArticle = pickLiveArticle();
+    if (liveArticle) {
+      const result = buildResult(liveArticle);
+      if (result) return result;
+    }
+
+    const container = buildContentClone();
+    const { node, score } = scoreCandidates(container);
+    let target = node && score > 3 ? node : container;
+
+    sanitizeContent(target, title);
+
+    let html = target.innerHTML;
+    if (!html || textOf(target).length < 120) {
+      // 兜底：整体正文不足时，退回已清理的整页内容
+      const fallbackClone = buildContentClone();
+      sanitizeContent(fallbackClone, title);
+      html = fallbackClone.innerHTML;
+      target = fallbackClone;
+    }
+
+    return {
+      title,
+      html,
+      textLength: textOf(target).length,
+      mediaCount,
+    };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 样式                                                               */
+  /* ------------------------------------------------------------------ */
+
+  const READER_CSS = `
+    :host { all: initial; display: block; }
+    * { box-sizing: border-box; }
+    .ifr-root {
+      position: fixed; inset: 0; z-index: 2147483647; overflow-y: auto; overflow-x: hidden;
+      background: var(--ifr-bg); color: var(--ifr-fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .ifr-root[data-theme="light"] { --ifr-bg:#ffffff; --ifr-fg:#1b1b1f; --ifr-muted:#6b7280; --ifr-line:#e6e8eb; --ifr-panel:rgba(255,255,255,.93); --ifr-accent:#2563eb; }
+    .ifr-root[data-theme="sepia"] { --ifr-bg:#f6f0e1; --ifr-fg:#3b3226; --ifr-muted:#8a7a63; --ifr-line:#e3d8c2; --ifr-panel:rgba(246,240,225,.94); --ifr-accent:#a16207; }
+    .ifr-root[data-theme="dark"]  { --ifr-bg:#141518; --ifr-fg:#d8d9dc; --ifr-muted:#8b8f96; --ifr-line:#2b2f36; --ifr-panel:rgba(20,21,24,.94);  --ifr-accent:#60a5fa; }
+
+    .ifr-toolbar {
+      position: sticky; top: 0; z-index: 5;
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 10px 20px; background: var(--ifr-panel);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--ifr-line);
+    }
+    .ifr-brand { font-size: 13px; color: var(--ifr-muted); letter-spacing: .06em; white-space: nowrap; }
+    .ifr-spacer { flex: 1; }
+    .ifr-divider { width: 1px; height: 18px; background: var(--ifr-line); }
+    .ifr-btn {
+      appearance: none; border: 1px solid var(--ifr-line); background: transparent; color: var(--ifr-fg);
+      border-radius: 8px; padding: 6px 10px; font-size: 13px; line-height: 1.2; cursor: pointer;
+      font-family: inherit; transition: color .15s, border-color .15s, background-color .15s;
+    }
+    .ifr-btn:hover { border-color: var(--ifr-accent); color: var(--ifr-accent); }
+    .ifr-btn.is-on { background: var(--ifr-accent); border-color: var(--ifr-accent); color: #fff; }
+    .ifr-close { font-weight: 600; }
+
+    .ifr-main { max-width: var(--ifr-width, 720px); margin: 0 auto; padding: 44px 24px 100px; }
+    .ifr-title { margin: 0 0 14px; font-size: 1.75em; line-height: 1.35; font-weight: 700; letter-spacing: .01em; }
+    .ifr-meta {
+      display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 30px; padding-bottom: 20px;
+      border-bottom: 1px solid var(--ifr-line); color: var(--ifr-muted); font-size: 13px;
+    }
+    .ifr-content { font-size: var(--ifr-fs, 18px); line-height: 1.85; letter-spacing: .01em; overflow-wrap: break-word; }
+    .ifr-content * { background-image: none !important; }
+    .ifr-content img, .ifr-content picture, .ifr-content svg, .ifr-content video,
+    .ifr-content audio, .ifr-content canvas, .ifr-content iframe,
+    .ifr-content object, .ifr-content embed { display: none !important; }
+
+    .ifr-content p { margin: 0 0 1.1em; }
+    .ifr-content h1, .ifr-content h2, .ifr-content h3,
+    .ifr-content h4, .ifr-content h5, .ifr-content h6 { margin: 1.6em 0 .7em; line-height: 1.4; font-weight: 700; }
+    .ifr-content h1 { font-size: 1.45em; }
+    .ifr-content h2 { font-size: 1.28em; }
+    .ifr-content h3 { font-size: 1.15em; }
+    .ifr-content h4, .ifr-content h5, .ifr-content h6 { font-size: 1.05em; }
+    .ifr-content a { color: var(--ifr-accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+    .ifr-content ul, .ifr-content ol { margin: 0 0 1.1em; padding-left: 1.5em; }
+    .ifr-content li { margin: .35em 0; }
+    .ifr-content blockquote {
+      margin: 1.2em 0; padding: .4em 1.1em; border-left: 3px solid var(--ifr-accent);
+      color: var(--ifr-muted); background: rgba(127,127,127,.06); border-radius: 0 6px 6px 0;
+    }
+    .ifr-content pre {
+      margin: 0 0 1.2em; padding: 14px 16px; overflow-x: auto; border-radius: 10px;
+      background: rgba(127,127,127,.12); font-size: .88em; line-height: 1.65;
+    }
+    .ifr-content code { font-family: ui-monospace, SFMono-Regular, Consolas, "Courier New", monospace; }
+    .ifr-content :not(pre) > code { padding: .15em .4em; border-radius: 4px; background: rgba(127,127,127,.14); font-size: .9em; }
+    .ifr-content table { display: block; width: 100%; overflow-x: auto; border-collapse: collapse; margin: 0 0 1.2em; font-size: .92em; }
+    .ifr-content th, .ifr-content td { border: 1px solid var(--ifr-line); padding: 8px 10px; text-align: left; }
+    .ifr-content hr { border: 0; border-top: 1px solid var(--ifr-line); margin: 2em 0; }
+    .ifr-content figure { margin: 1.2em 0; }
+    .ifr-content figcaption { font-size: .85em; color: var(--ifr-muted); }
+    .ifr-foot { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--ifr-line); color: var(--ifr-muted); font-size: 12px; }
+
+    @media (max-width: 600px) {
+      .ifr-brand { display: none; }
+      .ifr-toolbar { padding: 8px 12px; gap: 6px; }
+      .ifr-main { padding: 28px 16px 80px; }
+      .ifr-title { font-size: 1.4em; }
+    }
+  `;
+
+  function escapeHtml(text) {
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function applyVisualSettings() {
+    if (!shadowRoot) return;
+    const root = shadowRoot.querySelector('.ifr-root');
+    if (!root) return;
+
+    root.dataset.theme = THEMES.includes(settings.theme) ? settings.theme : 'light';
+    root.style.setProperty('--ifr-fs', settings.fontSize + 'px');
+    root.style.setProperty('--ifr-width', WIDTH_MAP[settings.width] || WIDTH_MAP.normal);
+
+    shadowRoot.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+      btn.classList.toggle('is-on', btn.dataset.themeBtn === settings.theme);
+    });
+
+    const widthBtn = shadowRoot.querySelector('[data-act="width"]');
+    if (widthBtn) widthBtn.textContent = settings.width === 'wide' ? '标准宽' : '宽屏';
+  }
+
+  function saveSettings() {
+    try {
+      chrome.storage.sync.set({
+        fontSize: settings.fontSize,
+        theme: settings.theme,
+        width: settings.width,
+      });
+    } catch (err) {
+      /* 忽略 */
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 阅读视图                                                           */
+  /* ------------------------------------------------------------------ */
+
+  function buildHost(article) {
+    const host = document.createElement('div');
+    host.id = HOST_ID;
+    host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;';
+    host.setAttribute('data-ifr', 'root');
+
+    const shadow = host.attachShadow({ mode: 'open' });
+    const readingMinutes = Math.max(1, Math.round(article.textLength / 400));
+    const site = location.hostname || '';
+    const metaParts = [];
+    if (site) metaParts.push('来源：' + escapeHtml(site));
+    metaParts.push('约 ' + readingMinutes + ' 分钟');
+    metaParts.push('已移除 ' + article.mediaCount + ' 处图片/媒体');
+
+    shadow.innerHTML = [
+      '<style>' + READER_CSS + '</style>',
+      '<div class="ifr-root" data-theme="light">',
+      '  <div class="ifr-toolbar">',
+      '    <span class="ifr-brand">无图阅读</span>',
+      '    <span class="ifr-spacer"></span>',
+      '    <button class="ifr-btn" data-act="font-dec" title="减小字号">A−</button>',
+      '    <button class="ifr-btn" data-act="font-inc" title="增大字号">A+</button>',
+      '    <span class="ifr-divider"></span>',
+      '    <button class="ifr-btn" data-theme-btn="light">日间</button>',
+      '    <button class="ifr-btn" data-theme-btn="sepia">护眼</button>',
+      '    <button class="ifr-btn" data-theme-btn="dark">夜间</button>',
+      '    <span class="ifr-divider"></span>',
+      '    <button class="ifr-btn" data-act="width">宽屏</button>',
+      '    <button class="ifr-btn ifr-close" data-act="close" title="退出阅读模式（Esc）">退出 Esc</button>',
+      '  </div>',
+      '  <div class="ifr-main">',
+      '    <h1 class="ifr-title">' + escapeHtml(article.title || document.title || '未命名页面') + '</h1>',
+      '    <div class="ifr-meta"><span>' + metaParts.join('</span><span>') + '</span></div>',
+      '    <article class="ifr-content">' + article.html + '</article>',
+      '    <div class="ifr-foot">已过滤图片与媒体内容 · 按 Esc 退出阅读模式</div>',
+      '  </div>',
+      '</div>',
+    ].join('');
+
+    shadow.addEventListener('click', (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+
+      const themeBtn = target.closest('[data-theme-btn]');
+      if (themeBtn) {
+        settings.theme = themeBtn.dataset.themeBtn;
+        applyVisualSettings();
+        saveSettings();
+        return;
+      }
+
+      const actionBtn = target.closest('[data-act]');
+      if (!actionBtn) return;
+
+      switch (actionBtn.dataset.act) {
+        case 'close':
+          closeReader();
+          break;
+        case 'font-inc':
+          settings.fontSize = Math.min(FONT_MAX, settings.fontSize + 2);
+          applyVisualSettings();
+          saveSettings();
+          break;
+        case 'font-dec':
+          settings.fontSize = Math.max(FONT_MIN, settings.fontSize - 2);
+          applyVisualSettings();
+          saveSettings();
+          break;
+        case 'width':
+          settings.width = settings.width === 'wide' ? 'normal' : 'wide';
+          applyVisualSettings();
+          saveSettings();
+          break;
+        default:
+          break;
+      }
+    });
+
+    return { host, shadow };
+  }
+
+  async function openReader() {
+    if (active || opening) return active;
+    opening = true;
+
+    try {
+      let article;
+      try {
+        article = await extractArticle();
+      } catch (err) {
+        console.warn('[无图阅读模式] 正文提取失败：', err);
+        article = { title: document.title, html: '<p>无法解析当前页面正文。</p>', textLength: 0, mediaCount: 0 };
+      }
+
+      if (active) return true;
+
+      const built = buildHost(article);
+      hostEl = built.host;
+      shadowRoot = built.shadow;
+
+      savedBodyOverflow = document.body ? document.body.style.overflow : '';
+      savedHtmlOverflow = document.documentElement.style.overflow;
+      if (document.body) document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+
+      document.documentElement.appendChild(hostEl);
+
+      keyHandler = (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          closeReader();
+        } else if (event.key === '+' || event.key === '=') {
+          settings.fontSize = Math.min(FONT_MAX, settings.fontSize + 2);
+          applyVisualSettings();
+          saveSettings();
+        } else if (event.key === '-' || event.key === '_') {
+          settings.fontSize = Math.max(FONT_MIN, settings.fontSize - 2);
+          applyVisualSettings();
+          saveSettings();
+        }
+      };
+      document.addEventListener('keydown', keyHandler, true);
+
+      applyVisualSettings();
+      active = true;
+      return true;
+    } finally {
+      opening = false;
+    }
+  }
+
+  function closeReader() {
+    if (!active) return false;
+
+    if (keyHandler) {
+      document.removeEventListener('keydown', keyHandler, true);
+      keyHandler = null;
+    }
+    if (hostEl && hostEl.parentNode) hostEl.parentNode.removeChild(hostEl);
+    hostEl = null;
+    shadowRoot = null;
+
+    if (document.body) document.body.style.overflow = savedBodyOverflow;
+    document.documentElement.style.overflow = savedHtmlOverflow;
+
+    active = false;
+    return false;
+  }
+
+  function performToggle() {
+    if (active) {
+      closeReader();
+      return Promise.resolve(false);
+    }
+    return openReader().then(() => active);
+  }
+
+  /**
+   * 统一的切换入口：页面级快捷键与浏览器命令可能同时触发，用时间窗口去重。
+   * 返回 null 表示本次触发被去重忽略。
+   */
+  function requestToggle() {
+    const now = Date.now();
+    if (now - lastToggleAt < 400) return null;
+    lastToggleAt = now;
+    return performToggle();
+  }
+
+  // 页面级快捷键兜底：即使浏览器未分配扩展命令（Alt+R 被其他扩展占用等），
+  // 只要页面获得了焦点也能切换阅读模式。
+  function onPageShortcut(event) {
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const key = event.key ? String(event.key).toLowerCase() : '';
+    if (event.code !== 'KeyR' && key !== 'r') return;
+    event.preventDefault();
+    event.stopPropagation();
+    requestToggle();
+  }
+
+  document.addEventListener('keydown', onPageShortcut, true);
+
+  /* ------------------------------------------------------------------ */
+  /* 消息通信                                                           */
+  /* ------------------------------------------------------------------ */
+
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (!message || typeof message.type !== 'string') return undefined;
+
+    switch (message.type) {
+      case 'ifr:toggle': {
+        if (message.settings) {
+          settings = Object.assign({}, DEFAULT_SETTINGS, message.settings);
+        }
+        const task = requestToggle();
+        if (!task) {
+          sendResponse({ active });
+          return false;
+        }
+        task.then(
+          (state) => sendResponse({ active: state }),
+          () => sendResponse({ active })
+        );
+        return true;
+      }
+
+      case 'ifr:status':
+        sendResponse({ active });
+        break;
+
+      case 'ifr:settings':
+        if (message.settings) {
+          settings = Object.assign({}, DEFAULT_SETTINGS, message.settings);
+          applyVisualSettings();
+        }
+        sendResponse({ active });
+        break;
+
+      default:
+        break;
+    }
+    return undefined;
+  });
+})();

@@ -1,0 +1,15 @@
+# 依赖
+node_modules/
+
+# 打包产物（安装包只保留在本地产物目录，不入库）
+release/
+
+# 由 scripts/build.mjs 注入生成的第三方库/公共代码，不要提交
+plugins/*/libs/
+
+# 杂项
+*.zip
+*.log
+.DS_Store
+Thumbs.db
+.codegraph/

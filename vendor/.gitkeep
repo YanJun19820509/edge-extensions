@@ -1,0 +1,1 @@
+空目录占位：放第三方库原始文件（按 lib-name/file.js 组织，由 scripts/build.mjs 注入插件）。
