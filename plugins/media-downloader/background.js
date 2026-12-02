@@ -954,18 +954,29 @@ function setupPanelBehavior() {
   }
 }
 
+let menusCreated = false;
+
 function createMenus() {
+  // onInstalled 与 onStartup 可能在同一会话内先后/并发触发，重复创建会报 duplicate id
+  if (menusCreated) return;
+  menusCreated = true;
+
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({
-      id: 'md-download-media',
-      title: '下载此媒体',
-      contexts: ['image', 'video', 'audio', 'link'],
-    });
-    chrome.contextMenus.create({
-      id: 'md-toggle-overlay',
-      title: '显示/隐藏媒体面板',
-      contexts: ['page', 'frame', 'image', 'video', 'audio', 'link'],
-    });
+    const menus = [
+      {
+        id: 'md-download-media',
+        title: '下载此媒体',
+        contexts: ['image', 'video', 'audio', 'link'],
+      },
+      {
+        id: 'md-toggle-overlay',
+        title: '显示/隐藏媒体面板',
+        contexts: ['page', 'frame', 'image', 'video', 'audio', 'link'],
+      },
+    ];
+    for (const menu of menus) {
+      chrome.contextMenus.create(menu, () => void chrome.runtime.lastError);
+    }
   });
 }
 
