@@ -46,7 +46,7 @@ chrome.contextMenus.onClicked.addListener((info) => {
     url: chrome.runtime.getURL('popup/popup.html'),
     type: 'popup',
     width: 320,
-    height: 470,
+    height: 620,
   });
 });
 

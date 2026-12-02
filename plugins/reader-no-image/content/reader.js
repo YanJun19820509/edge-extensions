@@ -18,13 +18,44 @@
   document.querySelectorAll('#ifr-reader-host').forEach((el) => el.remove());
 
   const HOST_ID = 'ifr-reader-host';
-  const DEFAULT_SETTINGS = { fontSize: 18, theme: 'light', width: 'normal' };
+  const DEFAULT_SETTINGS = {
+    fontSize: 18,
+    theme: 'light',
+    width: 'normal',
+    targetLang: 'zh',
+    transTextColor: '#1b1b1f',
+    transBgColor: '#fff3c0',
+  };
 
   const THEMES = ['light', 'sepia', 'dark'];
   const THEME_LABELS = { light: '日间', sepia: '护眼', dark: '夜间' };
   const FONT_MIN = 14;
   const FONT_MAX = 30;
   const WIDTH_MAP = { normal: '720px', wide: '960px' };
+
+  // 翻译以「块级元素」为单位收集文本，避免嵌套块重复翻译
+  const TRANS_BLOCK_SELECTOR =
+    'p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th, dd, dt, figcaption';
+  const TRANS_SKIP_TAGS = new Set(['PRE', 'CODE', 'SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA']);
+  const TRANS_CONCURRENCY = 3;
+  const COLOR_RE = /^#[0-9a-f]{6}$/i;
+  // 中文站点常用康熙部首等符号做装饰/图标，翻译模型会把它原样带进译文
+  const CJK_DECORATION_RE = /[\u2e80-\u2eff\u2f00-\u2fdf\ufe30-\ufe4f\ufffd]/g;
+  const CONTROL_CHAR_RE =
+    /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g;
+  const LATIN_TARGET_LANGS = new Set([
+    'en',
+    'fr',
+    'de',
+    'es',
+    'pt',
+    'it',
+    'nl',
+    'pl',
+    'tr',
+    'id',
+    'vi',
+  ]);
 
   const NOISE_RE =
     /(^|[\s_-])(nav|navbar|menu|sidebar|side|footer|header|comment|comments|share|social|related|recommend|ads?|adv|advert|banner|promo|cookie|popup|modal|subscribe|newsletter|breadcrumb|pagination|pager|toolbar|topbar|masthead|logo|search|login|signin|signup|download|qrcode)([\s_-]|$)/i;
@@ -79,9 +110,36 @@
   let savedBodyOverflow = '';
   let savedHtmlOverflow = '';
 
+  let currentArticleHtml = '';
+  let currentArticleTitle = '';
+  let translationActive = false;
+  let translationBusy = false;
+  let translationJob = 0;
+  let translator = null;
+  let translatedTargetLang = '';
+  const translationCache = new Map();
+
   try {
     chrome.storage.sync.get(DEFAULT_SETTINGS, (stored) => {
       if (stored) settings = Object.assign({}, DEFAULT_SETTINGS, stored);
+    });
+
+    // 设置页修改后同步到已打开的阅读视图
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'sync') return;
+      let changed = false;
+      for (const key of Object.keys(DEFAULT_SETTINGS)) {
+        if (changes[key] && changes[key].newValue !== undefined) {
+          settings[key] = changes[key].newValue;
+          changed = true;
+        }
+      }
+      if (!changed) return;
+      applyVisualSettings();
+      if (translationActive && normalizeLang(settings.targetLang) !== translatedTargetLang) {
+        restoreOriginalContent();
+        startTranslation();
+      }
     });
   } catch (err) {
     /* 扩展上下文失效时忽略 */
@@ -563,6 +621,15 @@
     .ifr-content hr { border: 0; border-top: 1px solid var(--ifr-line); margin: 2em 0; }
     .ifr-content figure { margin: 1.2em 0; }
     .ifr-content figcaption { font-size: .85em; color: var(--ifr-muted); }
+    .ifr-trans {
+      display: block;
+      width: fit-content;
+      max-width: 100%;
+      color: var(--ifr-trans-fg, #1b1b1f);
+      background: var(--ifr-trans-bg, #fff3c0);
+      border-radius: 3px; padding: 0 4px; margin: .1em 0;
+      box-decoration-break: clone; -webkit-box-decoration-break: clone;
+    }
     .ifr-foot { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--ifr-line); color: var(--ifr-muted); font-size: 12px; }
 
     @media (max-width: 600px) {
@@ -589,6 +656,8 @@
     root.dataset.theme = THEMES.includes(settings.theme) ? settings.theme : 'light';
     root.style.setProperty('--ifr-fs', settings.fontSize + 'px');
     root.style.setProperty('--ifr-width', WIDTH_MAP[settings.width] || WIDTH_MAP.normal);
+    root.style.setProperty('--ifr-trans-fg', safeColor(settings.transTextColor, '#1b1b1f'));
+    root.style.setProperty('--ifr-trans-bg', safeColor(settings.transBgColor, '#fff3c0'));
 
     shadowRoot.querySelectorAll('[data-theme-btn]').forEach((btn) => {
       btn.classList.toggle('is-on', btn.dataset.themeBtn === settings.theme);
@@ -604,10 +673,430 @@
         fontSize: settings.fontSize,
         theme: settings.theme,
         width: settings.width,
+        targetLang: settings.targetLang,
+        transTextColor: settings.transTextColor,
+        transBgColor: settings.transBgColor,
       });
     } catch (err) {
       /* 忽略 */
     }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 双语对照翻译                                                        */
+  /* ------------------------------------------------------------------ */
+
+  function normalizeLang(code) {
+    const value = String(code || '')
+      .trim()
+      .toLowerCase()
+      .replace(/_/g, '-');
+    if (!value) return '';
+    if (value === 'zh-cn' || value === 'zh-hans' || value === 'zh-sg') return 'zh';
+    if (value === 'zh-tw' || value === 'zh-hant' || value === 'zh-hk') return 'zh';
+    return value.split('-')[0];
+  }
+
+  function safeColor(value, fallback) {
+    return COLOR_RE.test(String(value || '')) ? value : fallback;
+  }
+
+  /** 用 textarea 解码 HTML 实体；textarea 是原始文本元素，不会解析标签 */
+  const ENTITY_DECODER = document.createElement('textarea');
+  function decodeHtmlEntities(text) {
+    const value = String(text || '');
+    if (value.indexOf('&') === -1) return value;
+    ENTITY_DECODER.innerHTML = value;
+    return ENTITY_DECODER.value;
+  }
+
+  /** 清洗送给翻译模型的源文本，去掉装饰性部首、零宽与控制字符 */
+  function cleanSourceText(text) {
+    return decodeHtmlEntities(text)
+      .replace(CONTROL_CHAR_RE, '')
+      .replace(CJK_DECORATION_RE, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  /** 拉丁语系译文中出现 CJK 部首/全角标点一定是模型带出的噪声，做一次兜底清理 */
+  function cleanTranslatedText(text, targetLang) {
+    let value = decodeHtmlEntities(text).replace(CONTROL_CHAR_RE, '');
+    if (LATIN_TARGET_LANGS.has(targetLang)) {
+      value = value
+        .replace(CJK_DECORATION_RE, '')
+        .replace(/[，、]/g, ', ')
+        .replace(/。/g, '. ')
+        .replace(/；/g, '; ')
+        .replace(/：/g, ': ')
+        .replace(/？/g, '? ')
+        .replace(/！/g, '! ')
+        .replace(/（/g, '(')
+        .replace(/）/g, ')')
+        .replace(/\s+([,.;:!?])/g, '$1');
+    }
+    return value.replace(/\s+/g, ' ').trim();
+  }
+
+  function transButton() {
+    return shadowRoot ? shadowRoot.querySelector('[data-act="translate"]') : null;
+  }
+
+  function setTransButton(text, options) {
+    const btn = transButton();
+    if (!btn) return;
+    btn.textContent = text;
+    btn.classList.toggle('is-on', !!(options && options.on));
+    if (options && options.title) btn.title = options.title;
+  }
+
+  function destroySession(session) {
+    if (!session) return;
+    try {
+      session.destroy();
+    } catch (err) {
+      /* 忽略 */
+    }
+  }
+
+  function destroyTranslator() {
+    destroySession(translator);
+    translator = null;
+  }
+
+  function stopTranslation() {
+    translationJob += 1;
+    translationActive = false;
+    translatedTargetLang = '';
+    destroyTranslator();
+  }
+
+  /** 按文字脚本粗略判断语种，避免无 lang 属性的中文 / 日文页面被当成英文 */
+  function guessScriptLanguage(text) {
+    const sample = String(text || '').slice(0, 500);
+    if (/[\u3040-\u30ff]/.test(sample)) return 'ja';
+    if (/[\uac00-\ud7af]/.test(sample)) return 'ko';
+    if (/[\u0400-\u04ff]/.test(sample)) return 'ru';
+    if (/[\u0600-\u06ff]/.test(sample)) return 'ar';
+    const cjk = (sample.match(/[\u4e00-\u9fff]/g) || []).length;
+    const latin = (sample.match(/[A-Za-z]/g) || []).length;
+    if (cjk > latin && cjk > 0) return 'zh';
+    return '';
+  }
+
+  /**
+   * 同步判断原文语言。
+   * 故意不调用异步的 LanguageDetector：首次下载翻译模型要求用户手势，
+   * 异步检测可能消耗掉这次手势，导致 Translator.create 抛 NotAllowedError。
+   */
+  function detectSourceLanguage(sample) {
+    const declared = normalizeLang(document.documentElement.getAttribute('lang') || '');
+    if (declared) return declared;
+    return guessScriptLanguage(sample) || 'en';
+  }
+
+  /** 按最近的块级祖先把文本节点分组，保留每个文本节点在整块文本中的偏移 */
+  function collectTranslationBlocks(root) {
+    const groups = new Map();
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        let el = node.parentElement;
+        while (el && el !== root) {
+          if (TRANS_SKIP_TAGS.has(el.tagName) || el.hasAttribute('data-ifr-trans')) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          el = el.parentElement;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      },
+    });
+
+    let node = walker.nextNode();
+    while (node) {
+      const block = node.parentElement ? node.parentElement.closest(TRANS_BLOCK_SELECTOR) : null;
+      if (block && root.contains(block)) {
+        let group = groups.get(block);
+        if (!group) {
+          group = { block, parts: [], text: '' };
+          groups.set(block, group);
+        }
+        const start = group.text.length;
+        group.text += node.nodeValue;
+        group.parts.push({ node, start, end: group.text.length });
+      }
+      node = walker.nextNode();
+    }
+
+    return Array.from(groups.values()).filter((group) => group.text.trim().length > 1);
+  }
+
+  function splitSentences(text, lang) {
+    if (!text) return [];
+    if (typeof Intl === 'undefined' || typeof Intl.Segmenter !== 'function') {
+      return [{ text, index: 0 }];
+    }
+    const segmenter = new Intl.Segmenter(lang || 'en', { granularity: 'sentence' });
+    const sentences = [];
+    for (const item of segmenter.segment(text)) {
+      if (item.segment.trim()) sentences.push({ text: item.segment, index: item.index });
+    }
+    return sentences;
+  }
+
+  /**
+   * 内置翻译模型对长句会截断（实测 70+ 字的中文只翻出最后一句）。
+   * 按逗号/分号等软标点把长句切成不超过阈值的小块，逐块翻译后再合并。
+   */
+  function splitLongSentence(text, lang) {
+    const value = String(text || '');
+    const limit = /^(zh|ja|ko)$/.test(lang) ? 40 : 200;
+    if (value.length <= limit) return [value];
+
+    const pieces = value.split(/(?<=[，、；：,;:])/);
+    if (pieces.length === 1) {
+      if (/^(zh|ja|ko)$/.test(lang)) {
+        const chunks = [];
+        for (let i = 0; i < value.length; i += limit) chunks.push(value.slice(i, i + limit));
+        return chunks;
+      }
+      // 拉丁语系没有软标点时按空格切，避免切断单词
+      const chunks = [];
+      let buffer = '';
+      for (const word of value.split(/(\s+)/)) {
+        if (buffer && buffer.length + word.length > limit) {
+          chunks.push(buffer);
+          buffer = '';
+        }
+        buffer += word;
+      }
+      if (buffer) chunks.push(buffer);
+      return chunks;
+    }
+
+    const chunks = [];
+    let buffer = '';
+    for (const piece of pieces) {
+      if (!piece) continue;
+      if (buffer && buffer.length + piece.length > limit) {
+        chunks.push(buffer);
+        buffer = '';
+      }
+      buffer += piece;
+      while (buffer.length > limit * 2) {
+        chunks.push(buffer.slice(0, limit));
+        buffer = buffer.slice(limit);
+      }
+    }
+    if (buffer) chunks.push(buffer);
+    return chunks;
+  }
+
+  async function mapLimit(items, limit, worker) {
+    let cursor = 0;
+    const run = async () => {
+      while (cursor < items.length) {
+        const index = cursor;
+        cursor += 1;
+        await worker(items[index]);
+      }
+    };
+    const runners = [];
+    for (let i = 0; i < Math.min(limit, items.length); i += 1) runners.push(run());
+    await Promise.all(runners);
+  }
+
+  /** 在句子起始偏移处插入译文节点；调用方需按偏移从大到小执行 */
+  function insertTranslation(parts, index, value) {
+    let part = null;
+    for (const candidate of parts) {
+      if (index < candidate.end) {
+        part = candidate;
+        break;
+      }
+    }
+    if (!part) return;
+
+    const raw = part.node.nodeValue || '';
+    const local = Math.max(0, Math.min(index - part.start, raw.length));
+    const tail = part.node.splitText(local);
+    const span = document.createElement('span');
+    span.className = 'ifr-trans';
+    span.dataset.ifrTrans = '1';
+    span.textContent = value;
+    tail.parentNode.insertBefore(span, tail);
+  }
+
+  async function startTranslation() {
+    if (translationBusy || !shadowRoot || !currentArticleHtml) return;
+
+    if (typeof Translator === 'undefined') {
+      setTransButton('浏览器不支持');
+      return;
+    }
+
+    const contentEl = shadowRoot.querySelector('.ifr-content');
+    const titleEl = shadowRoot.querySelector('.ifr-title');
+    if (!contentEl && !titleEl) return;
+
+    const blocks = [];
+    if (contentEl) blocks.push(...collectTranslationBlocks(contentEl));
+    if (titleEl) blocks.push(...collectTranslationBlocks(titleEl));
+    if (!blocks.length) {
+      setTransButton('无可翻译内容');
+      return;
+    }
+
+    translationBusy = true;
+    const job = ++translationJob;
+    const targetLang = normalizeLang(settings.targetLang) || 'zh';
+
+    try {
+      const sourceLang = detectSourceLanguage(blocks[0].text.slice(0, 500));
+      if (!sourceLang || sourceLang === targetLang) {
+        setTransButton('已是目标语言');
+        return;
+      }
+
+      let session = null;
+      let createError = null;
+      try {
+        session = await Translator.create({
+          sourceLanguage: sourceLang,
+          targetLanguage: targetLang,
+          monitor(monitor) {
+            monitor.addEventListener('downloadprogress', (event) => {
+              if (job !== translationJob) return;
+              const percent = Math.max(0, Math.min(100, Math.round((event.loaded || 0) * 100)));
+              setTransButton('下载模型 ' + percent + '%');
+            });
+          },
+        });
+      } catch (err) {
+        createError = err;
+      }
+
+      if (job !== translationJob) {
+        destroySession(session);
+        return;
+      }
+      if (!session) {
+        if (createError && createError.name === 'NotAllowedError') {
+          setTransButton('点击下载模型');
+        } else if (createError && createError.name === 'NotSupportedError') {
+          setTransButton('不支持该语言对');
+        } else {
+          setTransButton('模型加载失败');
+        }
+        return;
+      }
+      translator = session;
+
+      // 生成翻译计划：同一句文本只翻译一次
+      const pending = new Map();
+      const plans = [];
+
+      for (const block of blocks) {
+        const sentences = splitSentences(block.text, sourceLang);
+        if (!sentences.length) continue;
+        const plan = { block, sentences: [] };
+        for (const sentence of sentences) {
+          const chunks = splitLongSentence(sentence.text, sourceLang);
+          const tasks = [];
+          for (const chunk of chunks) {
+            const text = cleanSourceText(chunk);
+            if (!text) continue;
+            const key = targetLang + '\u0000' + text;
+            let task = pending.get(key);
+            if (!task) {
+              const cached = translationCache.get(key);
+              if (cached !== undefined) {
+                task = { key, text, value: cached };
+              } else {
+                task = { key, text, value: null };
+                pending.set(key, task);
+              }
+            }
+            tasks.push(task);
+          }
+          if (tasks.length) plan.sentences.push({ index: sentence.index, tasks });
+        }
+        if (plan.sentences.length) plans.push(plan);
+      }
+
+      if (!plans.length) {
+        destroyTranslator();
+        setTransButton('无可翻译内容');
+        return;
+      }
+
+      const tasks = Array.from(pending.values());
+      let done = 0;
+      let failed = 0;
+
+      if (tasks.length) setTransButton('翻译中 0/' + tasks.length);
+
+      await mapLimit(tasks, TRANS_CONCURRENCY, async (task) => {
+        try {
+          const value = cleanTranslatedText(await session.translate(task.text), targetLang);
+          task.value = value;
+          translationCache.set(task.key, value);
+        } catch (err) {
+          failed += 1;
+        } finally {
+          done += 1;
+          if (job === translationJob && tasks.length) {
+            setTransButton('翻译中 ' + done + '/' + tasks.length);
+          }
+        }
+      });
+
+      if (job !== translationJob) return;
+
+      if (tasks.length && failed === tasks.length) {
+        destroyTranslator();
+        setTransButton('翻译失败');
+        return;
+      }
+
+      // 从后往前插入，保证前面句子的偏移仍然有效
+      for (const plan of plans) {
+        for (let i = plan.sentences.length - 1; i >= 0; i -= 1) {
+          const item = plan.sentences[i];
+          const value = item.tasks
+            .map((task) => task.value)
+            .filter(Boolean)
+            .join(' ');
+          if (value) insertTranslation(plan.block.parts, item.index, value);
+        }
+      }
+
+      translationActive = true;
+      translatedTargetLang = targetLang;
+      setTransButton('显示原文', { on: true, title: '点击还原原文' });
+    } finally {
+      translationBusy = false;
+    }
+  }
+
+  function restoreOriginalContent() {
+    stopTranslation();
+    const contentEl = shadowRoot ? shadowRoot.querySelector('.ifr-content') : null;
+    if (contentEl && currentArticleHtml) contentEl.innerHTML = currentArticleHtml;
+    const titleEl = shadowRoot ? shadowRoot.querySelector('.ifr-title') : null;
+    if (titleEl && currentArticleTitle) titleEl.textContent = currentArticleTitle;
+    setTransButton('翻译', { title: '翻译正文' });
+  }
+
+  function toggleTranslation() {
+    if (translationActive) {
+      restoreOriginalContent();
+      return;
+    }
+    startTranslation().catch(() => {
+      translationBusy = false;
+      setTransButton('翻译失败');
+    });
   }
 
   /* ------------------------------------------------------------------ */
@@ -642,6 +1131,7 @@
       '    <button class="ifr-btn" data-theme-btn="dark">夜间</button>',
       '    <span class="ifr-divider"></span>',
       '    <button class="ifr-btn" data-act="width">宽屏</button>',
+      '    <button class="ifr-btn" data-act="translate" title="翻译正文">翻译</button>',
       '    <button class="ifr-btn ifr-close" data-act="close" title="退出阅读模式（Esc）">退出 Esc</button>',
       '  </div>',
       '  <div class="ifr-main">',
@@ -687,6 +1177,9 @@
           applyVisualSettings();
           saveSettings();
           break;
+        case 'translate':
+          toggleTranslation();
+          break;
         default:
           break;
       }
@@ -710,6 +1203,8 @@
 
       if (active) return true;
 
+      currentArticleHtml = article.html || '';
+      currentArticleTitle = article.title || document.title || '未命名页面';
       const built = buildHost(article);
       hostEl = built.host;
       shadowRoot = built.shadow;
@@ -748,6 +1243,10 @@
 
   function closeReader() {
     if (!active) return false;
+
+    stopTranslation();
+    currentArticleHtml = '';
+    currentArticleTitle = '';
 
     if (keyHandler) {
       document.removeEventListener('keydown', keyHandler, true);
@@ -828,6 +1327,10 @@
         if (message.settings) {
           settings = Object.assign({}, DEFAULT_SETTINGS, message.settings);
           applyVisualSettings();
+          if (translationActive && normalizeLang(settings.targetLang) !== translatedTargetLang) {
+            restoreOriginalContent();
+            startTranslation();
+          }
         }
         sendResponse({ active });
         break;

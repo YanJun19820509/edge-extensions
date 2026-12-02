@@ -4,7 +4,14 @@
 (function () {
   'use strict';
 
-  const DEFAULT_SETTINGS = { fontSize: 18, theme: 'light', width: 'normal' };
+  const DEFAULT_SETTINGS = {
+    fontSize: 18,
+    theme: 'light',
+    width: 'normal',
+    targetLang: 'zh',
+    transTextColor: '#1b1b1f',
+    transBgColor: '#fff3c0',
+  };
   const FONT_MIN = 14;
   const FONT_MAX = 30;
 
@@ -18,6 +25,9 @@
     fontInc: document.getElementById('font-inc'),
     themes: document.getElementById('themes'),
     widths: document.getElementById('widths'),
+    targetLang: document.getElementById('target-lang'),
+    transTextColor: document.getElementById('trans-text-color'),
+    transBgColor: document.getElementById('trans-bg-color'),
     shortcutValue: document.getElementById('shortcut-value'),
     shortcutSettings: document.getElementById('shortcut-settings'),
   };
@@ -48,6 +58,10 @@
     els.widths.querySelectorAll('[data-width]').forEach((btn) => {
       btn.classList.toggle('is-on', btn.dataset.width === settings.width);
     });
+
+    els.targetLang.value = settings.targetLang;
+    els.transTextColor.value = settings.transTextColor;
+    els.transBgColor.value = settings.transBgColor;
 
     // 作为「选项」页打开时只展示设置，不显示切换按钮
     if (isOptionsPage) {
@@ -86,6 +100,9 @@
         fontSize: settings.fontSize,
         theme: settings.theme,
         width: settings.width,
+        targetLang: settings.targetLang,
+        transTextColor: settings.transTextColor,
+        transBgColor: settings.transBgColor,
       });
     } catch (err) {
       /* 忽略 */
@@ -189,6 +206,24 @@
     if (!btn) return;
     settings.width = btn.dataset.width;
     render();
+    saveSettings();
+    pushSettings();
+  });
+
+  els.targetLang.addEventListener('change', () => {
+    settings.targetLang = els.targetLang.value;
+    saveSettings();
+    pushSettings();
+  });
+
+  els.transTextColor.addEventListener('change', () => {
+    settings.transTextColor = els.transTextColor.value;
+    saveSettings();
+    pushSettings();
+  });
+
+  els.transBgColor.addEventListener('change', () => {
+    settings.transBgColor = els.transBgColor.value;
     saveSettings();
     pushSettings();
   });
