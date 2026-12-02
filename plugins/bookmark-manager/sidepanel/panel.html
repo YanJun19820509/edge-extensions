@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>收藏夹</title>
+    <link rel="stylesheet" href="panel.css">
+  </head>
+  <body>
+    <header class="head">
+      <div class="brand">
+        <div class="logo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4.5L5 20V5a1 1 0 0 1 1-1Z" />
+          </svg>
+        </div>
+        <div class="titles">
+          <h1>收藏夹</h1>
+          <p id="subtitle">正在读取收藏夹…</p>
+        </div>
+      </div>
+      <button id="refreshBtn" class="icon-btn" title="刷新收藏夹" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.6-6.4" />
+          <path d="M21 3v6h-6" />
+        </svg>
+      </button>
+    </header>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab is-on" data-view="bookmarks" type="button">收藏夹<span id="bmCount" class="count"></span></button>
+      <button class="tab" data-view="private" type="button">私有</button>
+    </nav>
+
+    <div class="search" id="searchWrap">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+      <input id="searchInput" type="search" placeholder="搜索收藏夹…" autocomplete="off" spellcheck="false">
+      <button id="searchClear" class="clear" title="清空搜索" type="button" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
+    </div>
+
+    <main id="bookmarksView" class="view">
+      <div id="bmList" class="list"></div>
+      <div id="bmEmpty" class="empty" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4.5L5 20V5a1 1 0 0 1 1-1Z" />
+        </svg>
+        <p id="bmEmptyText">收藏夹里还没有链接</p>
+      </div>
+    </main>
+
+    <main id="privateView" class="view" hidden>
+      <section id="lockCard" class="lock-card">
+        <div class="lock-badge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="10" width="16" height="10" rx="2.5" />
+            <path d="M8 10V7.5a4 4 0 0 1 8 0V10" />
+            <circle cx="12" cy="15" r="1.4" />
+          </svg>
+        </div>
+        <h2>私有文件夹</h2>
+        <p class="lock-hint" id="lockHint"></p>
+        <p class="notice" id="lockNotice" hidden></p>
+
+        <form id="unlockForm" class="stack" autocomplete="off">
+          <input id="unlockPassword" type="password" placeholder="输入密码" autocomplete="current-password">
+          <button id="unlockBtn" class="btn primary" type="submit">解锁</button>
+        </form>
+
+        <form id="createForm" class="stack" hidden autocomplete="off">
+          <input id="createName" type="text" placeholder="账号名称（选填）" maxlength="20">
+          <input id="createPassword" type="password" placeholder="设置密码" autocomplete="new-password">
+          <input id="createPassword2" type="password" placeholder="再次输入密码" autocomplete="new-password">
+          <p class="warn">密码没有找回或重置功能，忘记后将无法解密该账号下的链接。</p>
+          <button id="createBtn" class="btn primary" type="submit">创建账号并解锁</button>
+        </form>
+
+        <p class="err" id="lockError" hidden></p>
+        <button id="switchMode" class="link" type="button">创建新账号</button>
+      </section>
+
+      <section id="vaultView" hidden>
+        <div class="vault-bar">
+          <div class="who">
+            <span class="dot"></span>
+            <strong id="vaultName"></strong>
+            <span class="count" id="vaultCount"></span>
+          </div>
+          <div class="vault-actions">
+            <span class="countdown" id="countdown">05:00</span>
+            <button id="lockBtn" class="btn ghost sm" type="button">锁定</button>
+          </div>
+        </div>
+
+        <form id="addForm" class="add-form" autocomplete="off">
+          <input id="addTitle" type="text" placeholder="标题（选填）" maxlength="120">
+          <input id="addUrl" type="text" placeholder="https://example.com" spellcheck="false">
+          <div class="add-actions">
+            <button id="addCurrent" class="btn ghost sm" type="button">加入当前页面</button>
+            <button class="btn primary sm" type="submit">添加</button>
+          </div>
+        </form>
+
+        <div id="pvList" class="list"></div>
+
+        <div id="pvEmpty" class="empty" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="10" width="16" height="10" rx="2.5" />
+            <path d="M8 10V7.5a4 4 0 0 1 8 0V10" />
+          </svg>
+          <p id="pvEmptyText">还没有私有链接</p>
+          <p class="empty-sub">粘贴网址，或把当前页面加入进来</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span id="status">收藏夹与私有链接彼此独立</span>
+    </footer>
+
+    <script src="../js/vault.js"></script>
+    <script src="panel.js"></script>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "bookmark-manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "收藏夹与私有书签：收藏夹平铺搜索 + 密码加密的私有链接",
+  "extension": {
+    "shared": [],
+    "vendor": []
+  }
+}
