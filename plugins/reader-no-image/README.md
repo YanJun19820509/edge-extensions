@@ -2,7 +2,7 @@
 
 一个 Edge / Chrome 扩展（Manifest V3），一键把当前网页转换为专注的阅读视图：自动提取正文，去掉图片、视频、广告、导航与各类杂乱版面，只保留文字内容。阅读视图渲染在 Shadow DOM 中，不受页面自身样式干扰。
 
-- 版本：1.3.0
+- 版本：1.3.1
 - 最低浏览器版本：Chromium 102（双语对照翻译另需支持 Translator API 的较新 Edge）
 - 所有处理都在本地页面内完成，不上传任何页面内容；翻译模型由浏览器在首次使用时下载
 
@@ -11,7 +11,7 @@
 1. 打开 `edge://extensions`（Chrome 为 `chrome://extensions`）；
 2. 开启「开发者模式」；
 3. 点击「加载解压缩的扩展」，选择本目录（`plugins/reader-no-image`）；
-4. 也可以在仓库根目录执行 `node scripts/build.mjs package reader-no-image`，解压 `release/reader-no-image-1.3.0.zip` 后再加载。
+4. 也可以在仓库根目录执行 `node scripts/build.mjs package reader-no-image`，解压 `release/reader-no-image-1.3.1.zip` 后再加载。
 
 扩展更新后，需要重新加载扩展并刷新已打开的网页。
 
@@ -99,12 +99,14 @@
 
 ```text
 reader-no-image/
-├── manifest.json         扩展清单（权限、快捷键、内容脚本注入范围）
+├── manifest.json         扩展清单（默认语言、权限、快捷键、内容脚本注入范围）
+├── _locales/zh_CN/       清单文案的多语言资源（messages.json）
 ├── background.js         后台 Service Worker：图标点击、快捷键、右键「阅读设置」入口
 ├── content/reader.js     内容脚本：正文提取、媒体清理、Shadow DOM 阅读视图、快捷键兜底
 ├── popup/                设置 / 状态弹窗（popup.html / popup.css / popup.js）
 ├── assets/               图标（16 / 32 / 48 / 128）
 ├── package.json          构建脚本读取的插件元信息
+├── store-listing.md      商店上架文案与图片素材方案（不打进 zip）
 └── README.md             本说明文件
 ```
 
@@ -114,5 +116,5 @@ reader-no-image/
 
 ```bash
 node scripts/build.mjs sync                    # 同步 shared/、vendor/ 依赖到各插件 libs/
-node scripts/build.mjs package reader-no-image # 打包为 release/reader-no-image-1.3.0.zip
+node scripts/build.mjs package reader-no-image # 打包为 release/reader-no-image-1.3.1.zip
 ```
