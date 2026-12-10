@@ -1,0 +1,70 @@
+// 连接本地 MCP 进程（WebSocket + 内置握手常量），并把同步请求交给 GitHub API 执行
+import { fetchRemoteShas, syncFiles } from './js/github-api.js';
+import { LinkClient } from './js/link-client.js';
+
+const WS_URL = 'ws://127.0.0.1:8765';
+// 与本地 MCP 进程约定的握手常量，对应 mcp_servers/github-sync-mcp/src/config.js 的 PAIR_TOKEN
+const PAIR_TOKEN = 'github-sync-extension-v1';
+
+async function getToken() {
+  const { token } = await chrome.storage.local.get('token');
+  if (!token) {
+    const err = new Error('扩展尚未完成设备授权，无法访问 GitHub');
+    err.code = 'unauthorized';
+    throw err;
+  }
+  return token;
+}
+
+async function handleExtensionRequest(op, payload) {
+  if (op === 'check_status') {
+    const token = await getToken();
+    const results = await fetchRemoteShas({
+      token: token,
+      owner: payload.owner,
+      repo: payload.repo,
+      branch: payload.branch || 'main',
+      paths: payload.paths || [],
+    });
+    return { results: results };
+  }
+
+  if (op === 'sync_files') {
+    const token = await getToken();
+    return syncFiles({
+      token: token,
+      owner: payload.owner,
+      repo: payload.repo,
+      branch: payload.branch || 'main',
+      message: payload.message,
+      files: payload.files || [],
+    });
+  }
+
+  const err = new Error('不支持的 op：' + op);
+  err.code = 'unsupported_op';
+  throw err;
+}
+
+const link = new LinkClient({
+  url: WS_URL,
+  pairToken: PAIR_TOKEN,
+  onStatus: (status) => chrome.storage.local.set({ linkStatus: { ...status, at: Date.now() } }),
+  onRequest: handleExtensionRequest,
+});
+
+// 点击工具栏图标时打开授权页
+chrome.action.onClicked.addListener(function () {
+  chrome.tabs.create({ url: chrome.runtime.getURL('auth.html') });
+});
+
+link.connect();
+
+chrome.runtime.onStartup.addListener(() => link.reconnect());
+chrome.runtime.onInstalled.addListener(() => link.reconnect());
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message && message.type === 'link:reconnect') {
+    link.reconnect();
+    sendResponse({ ok: true });
+  }
+});

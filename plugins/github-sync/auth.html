@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GitHub 同步 · 授权</title>
+  <link rel="stylesheet" href="auth.css">
+</head>
+<body>
+  <h1>GitHub 同步</h1>
+  <p class="hint">先完成 GitHub 设备授权，扩展会在本机保存 token，供后续同步调用使用。</p>
+
+  <fieldset>
+    <legend>1. 开始授权</legend>
+    <p class="hint">点击下方按钮会生成设备码，在 GitHub 上确认后自动完成授权，无需填写任何 Client ID。</p>
+    <div class="row">
+      <button id="btnAuthorize">开始设备授权</button>
+      <button id="btnClear">清除 Token</button>
+    </div>
+    <details id="advancedSettings" class="advanced">
+      <summary>高级设置：自定义 Client ID</summary>
+      <label>Client ID
+        <input type="text" id="clientId" class="wide" placeholder="Ov23li...">
+      </label>
+      <p class="hint">留空则使用插件内置的 OAuth App；仅当你要换成自己注册的 App 时才需要填写。</p>
+    </details>
+  </fieldset>
+
+  <fieldset id="deviceSection" hidden>
+    <legend>2. 在 GitHub 确认授权</legend>
+    <p>设备码：<span id="userCode">-</span></p>
+    <p>
+      <a id="verificationLink" class="button-link" href="#" target="_blank" rel="noopener">打开 GitHub 授权页面</a>
+      <span class="hint">（页面会自动填入设备码）</span>
+    </p>
+    <p class="hint" id="deviceHint"></p>
+  </fieldset>
+
+  <fieldset>
+    <legend>本地 MCP 连接</legend>
+    <p class="hint">扩展用内置握手常量自动连接本地 MCP 进程，无需填写任何 token。</p>
+    <p>连接状态：<span id="linkState">-</span></p>
+  </fieldset>
+
+  <fieldset>
+    <legend>当前状态</legend>
+    <p>账号：<span id="account">未登录</span></p>
+    <p>Token：<span id="tokenState">未保存</span></p>
+    <p class="hint" id="status">-</p>
+  </fieldset>
+
+  <h2>日志</h2>
+  <div id="log"></div>
+
+  <script src="js/device-flow.js"></script>
+  <script src="auth.js"></script>
+</body>
+</html>

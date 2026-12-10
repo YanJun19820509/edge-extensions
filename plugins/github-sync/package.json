@@ -1,0 +1,10 @@
+{
+  "name": "github-sync",
+  "version": "0.3.5",
+  "private": true,
+  "description": "GitHub 同步执行器：设备授权与 token 持久化",
+  "extension": {
+    "shared": [],
+    "vendor": []
+  }
+}

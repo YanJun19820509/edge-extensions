@@ -1,0 +1,97 @@
+body {
+  font: 13px/1.6 system-ui, sans-serif;
+  margin: 24px;
+  max-width: 760px;
+  color: #222;
+}
+
+h1 {
+  font-size: 18px;
+}
+
+h2 {
+  font-size: 15px;
+  margin: 22px 0 8px;
+}
+
+fieldset {
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 12px 14px;
+  margin: 0 0 16px;
+}
+
+legend {
+  padding: 0 6px;
+  color: #666;
+}
+
+label {
+  display: inline-block;
+  margin: 4px 12px 4px 0;
+}
+
+input[type=text] {
+  width: 240px;
+  padding: 3px 6px;
+}
+
+input.wide {
+  width: 420px;
+}
+
+button {
+  padding: 4px 12px;
+  margin-right: 8px;
+  cursor: pointer;
+}
+
+.row {
+  margin-top: 8px;
+}
+
+.hint {
+  color: #777;
+}
+
+.advanced {
+  margin-top: 10px;
+  border-top: 1px dashed #e2e2e2;
+  padding-top: 8px;
+}
+
+.advanced summary {
+  color: #666;
+  cursor: pointer;
+}
+
+.advanced > *:not(summary) {
+  margin-top: 6px;
+}
+
+#userCode {
+  font: bold 20px Consolas, monospace;
+  color: #0b6;
+  letter-spacing: 3px;
+}
+
+.button-link {
+  display: inline-block;
+  padding: 4px 12px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #f6f6f6;
+  color: #0366d6;
+  text-decoration: none;
+}
+
+#log {
+  background: #111;
+  color: #d4d4d4;
+  padding: 10px;
+  height: 200px;
+  overflow: auto;
+  font: 12px/1.5 Consolas, monospace;
+  white-space: pre-wrap;
+  border-radius: 6px;
+}
