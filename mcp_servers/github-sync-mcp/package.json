@@ -1,0 +1,19 @@
+{
+  "name": "github-sync-mcp",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "GitHub 同步 MCP 进程：stdio MCP 服务 + 本机 WebSocket 服务端",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test \"test/*.test.js\"",
+    "e2e": "node scripts/e2e-sync.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
