@@ -27,6 +27,7 @@
     btnReconnect: document.getElementById('btnReconnect'),
     status: document.getElementById('status'),
     log: document.getElementById('log'),
+    btnClearLog: document.getElementById('btnClearLog'),
   };
 
   const LINK_STATE_TEXT = {
@@ -49,6 +50,11 @@
       el.log.textContent = lines.slice(-MAX_LOG_LINES).join('\n');
     }
     el.log.scrollTop = el.log.scrollHeight;
+  }
+
+  // 只清空已经显示的内容，不影响之后追加的日志
+  function clearLog() {
+    el.log.textContent = '';
   }
 
   function setStatus(text) {
@@ -330,6 +336,7 @@
   el.btnClear.addEventListener('click', clearToken);
   el.btnCopyCode.addEventListener('click', copyDeviceCode);
   el.btnReconnect.addEventListener('click', reconnectLink);
+  el.btnClearLog.addEventListener('click', clearLog);
   window.addEventListener('pagehide', stopPoller);
   window.addEventListener('pagehide', stopHealthCheck);
 
