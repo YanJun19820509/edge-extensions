@@ -43,7 +43,9 @@
   let poller = null;
   let healthTimer = null;
   let healthBusy = false;
-  let lastLinkState = null;
+  // 连接阶段：null = 本次打开页面后尚未连上，connected = 已连接，disconnected = 从已连接掉线
+  let linkPhase = null;
+  let lastTokenText = null;
   let staleWarned = false;
 
   function log(msg) {
@@ -238,19 +240,32 @@
   function renderLinkStatus(status) {
     if (!status || !status.state) {
       el.linkState.textContent = '未连接';
-      noteLinkState('unknown', '未连接');
+      noteLinkState('unknown', '');
       return;
     }
     const base = LINK_STATE_TEXT[status.state] || status.state;
     el.linkState.textContent = status.detail ? base + '：' + status.detail : base;
-    noteLinkState(status.state, el.linkState.textContent);
+    noteLinkState(status.state, status.detail || '');
   }
 
-  // 只在状态跃迁时写日志，避免心跳刷新和 5 秒巡检刷屏
-  function noteLinkState(state, text) {
-    if (state === lastLinkState) return;
-    lastLinkState = state;
-    log('本地 MCP 连接状态变为：' + text);
+  // 连接日志只记录三种跃迁：首次连接成功、连接断开、重新连接成功。
+  // 心跳刷新与 5 秒巡检会反复推送同一个状态，状态没有改变时一律不重复输出。
+  function noteLinkState(state, detail) {
+    // connecting 是瞬时状态，不写日志，也不影响已记录的连接阶段
+    if (state === 'connecting') return;
+
+    if (state === 'connected') {
+      if (linkPhase === 'connected') return;
+      const firstTime = linkPhase === null;
+      linkPhase = 'connected';
+      log(firstTime ? '本地 MCP 连接成功' : '本地 MCP 重新连接成功');
+      return;
+    }
+
+    // offline / pair_rejected / unknown：只有从已连接掉线时才记录，避免启动阶段反复重试刷屏
+    if (linkPhase !== 'connected') return;
+    linkPhase = 'disconnected';
+    log('本地 MCP 连接断开' + (detail ? '：' + detail : ''));
   }
 
   async function reconnectLink() {
@@ -272,11 +287,6 @@
     // 打开页面时唤醒 service worker 重连，避免 worker 休眠后连接长期缺席
     chrome.runtime.sendMessage({ type: 'link:reconnect' });
     renderLinkStatus(stored.linkStatus);
-  }
-
-  function describeLink(status) {
-    if (!status || !status.state) return '未知';
-    return LINK_STATE_TEXT[status.state] || String(status.state);
   }
 
   // 只判断 token 是否还有效：/rate_limit 不计入速率配额，且 token 失效时 GitHub 返回 401
@@ -338,12 +348,17 @@
     healthBusy = true;
     try {
       const live = await probeLink();
-      const tokenText = await probeToken();
       if (live.ok) {
-        log('状态检查：本地 MCP ' + describeLink(live.status) + '；GitHub token ' + tokenText);
+        // 连接状态由 renderLinkStatus 去重后写日志
         renderLinkStatus(live.status);
       } else {
-        log('状态检查：本地 MCP 无响应（' + live.error + '）；GitHub token ' + tokenText);
+        noteLinkState('offline', '本地 MCP 无响应（' + live.error + '）');
+      }
+      // token 状态同样只在变化时输出，避免每 5 秒重复一行
+      const tokenText = await probeToken();
+      if (tokenText !== lastTokenText) {
+        lastTokenText = tokenText;
+        log('GitHub token 状态：' + tokenText);
       }
       await warnIfStatusStale();
     } finally {
@@ -395,6 +410,23 @@
     if (area === 'local' && changes.linkStatus) {
       renderLinkStatus(changes.linkStatus.newValue);
     }
+  });
+
+  // 同步由 service worker 执行，成功产生远端提交后通知页面追加一条日志
+  chrome.runtime.onMessage.addListener((message) => {
+    if (!message || message.type !== 'sync:success') return;
+    const count = typeof message.fileCount === 'number' ? '，' + message.fileCount + ' 个文件' : '';
+    log(
+      '同步成功：' +
+        message.owner +
+        '/' +
+        message.repo +
+        '@' +
+        message.branch +
+        '，提交 ' +
+        message.commitSha +
+        count
+    );
   });
 
   initLink();

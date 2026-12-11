@@ -31,7 +31,7 @@ async function handleExtensionRequest(op, payload) {
 
   if (op === 'sync_files') {
     const token = await getToken();
-    return syncFiles({
+    const result = await syncFiles({
       token: token,
       owner: payload.owner,
       repo: payload.repo,
@@ -39,11 +39,30 @@ async function handleExtensionRequest(op, payload) {
       message: payload.message,
       files: payload.files || [],
     });
+    // 只有真正产生远端提交才算同步成功；冲突等情况交给 MCP 侧分类，页面不写成功日志
+    if (result && result.commitSha) {
+      notifySyncSuccess(payload, result);
+    }
+    return result;
   }
 
   const err = new Error('不支持的 op：' + op);
   err.code = 'unsupported_op';
   throw err;
+}
+
+// 通知授权页写一条「同步成功」日志；页面未打开时静默忽略
+function notifySyncSuccess(payload, result) {
+  chrome.runtime
+    .sendMessage({
+      type: 'sync:success',
+      owner: payload.owner,
+      repo: payload.repo,
+      branch: payload.branch || 'main',
+      commitSha: result.commitSha,
+      fileCount: (result.results || []).length,
+    })
+    .catch(function () {});
 }
 
 const link = new LinkClient({
