@@ -4,6 +4,10 @@
 
   const API = 'https://api.github.com';
   const STORAGE_KEYS = ['clientId', 'token'];
+  // 状态检查间隔：每 5 秒判断一次 token 有效性与本地 MCP 连接状态
+  const HEALTH_INTERVAL_MS = 5000;
+  // 日志区最多保留的行数，避免心跳日志无限堆积
+  const MAX_LOG_LINES = 200;
   // 内置 OAuth App 的 Client ID（公开值，不是密钥）；高级设置里可覆盖
   const DEFAULT_CLIENT_ID = 'Ov23lie18E979TX70gwg';
 
@@ -14,11 +18,13 @@
     btnClear: document.getElementById('btnClear'),
     deviceSection: document.getElementById('deviceSection'),
     userCode: document.getElementById('userCode'),
+    btnCopyCode: document.getElementById('btnCopyCode'),
     verificationLink: document.getElementById('verificationLink'),
     deviceHint: document.getElementById('deviceHint'),
     account: document.getElementById('account'),
     tokenState: document.getElementById('tokenState'),
     linkState: document.getElementById('linkState'),
+    btnReconnect: document.getElementById('btnReconnect'),
     status: document.getElementById('status'),
     log: document.getElementById('log'),
   };
@@ -32,10 +38,16 @@
 
   let token = '';
   let poller = null;
+  let healthTimer = null;
+  let healthBusy = false;
 
   function log(msg) {
     const time = new Date().toLocaleTimeString();
     el.log.textContent += '[' + time + '] ' + msg + '\n';
+    const lines = el.log.textContent.split('\n');
+    if (lines.length > MAX_LOG_LINES) {
+      el.log.textContent = lines.slice(-MAX_LOG_LINES).join('\n');
+    }
     el.log.scrollTop = el.log.scrollHeight;
   }
 
@@ -62,6 +74,22 @@
     el.userCode.textContent = '-';
     el.verificationLink.href = '#';
     el.deviceHint.textContent = '';
+  }
+
+  async function copyDeviceCode() {
+    const code = el.userCode.textContent.trim();
+    if (!code || code === '-') return;
+    try {
+      await navigator.clipboard.writeText(code);
+      el.btnCopyCode.textContent = '已复制';
+      log('设备码已复制到剪贴板');
+      setTimeout(() => {
+        el.btnCopyCode.textContent = '复制';
+      }, 1500);
+    } catch (err) {
+      log('复制设备码失败：' + err.message);
+      setStatus('复制失败，请手动选择设备码复制。');
+    }
   }
 
   function renderLoggedOut() {
@@ -206,11 +234,76 @@
     el.linkState.textContent = status.detail ? base + '：' + status.detail : base;
   }
 
+  async function reconnectLink() {
+    el.btnReconnect.disabled = true;
+    el.btnReconnect.textContent = '连接中…';
+    log('手动触发本地 MCP 重连');
+    try {
+      await chrome.runtime.sendMessage({ type: 'link:reconnect' });
+    } catch (err) {
+      log('重连请求失败：' + err.message);
+    } finally {
+      el.btnReconnect.disabled = false;
+      el.btnReconnect.textContent = '重新连接';
+    }
+  }
+
   async function initLink() {
     const stored = await chrome.storage.local.get('linkStatus');
     // 打开页面时唤醒 service worker 重连，避免 worker 休眠后连接长期缺席
     chrome.runtime.sendMessage({ type: 'link:reconnect' });
     renderLinkStatus(stored.linkStatus);
+  }
+
+  function describeLink(status) {
+    if (!status || !status.state) return '未知';
+    return LINK_STATE_TEXT[status.state] || String(status.state);
+  }
+
+  // 只判断 token 是否还有效：/rate_limit 不计入速率配额，且 token 失效时 GitHub 返回 401
+  async function probeToken() {
+    if (!token) return '未授权（本机无 token）';
+    const current = token;
+    try {
+      const res = await fetch(API + '/rate_limit', {
+        headers: {
+          Authorization: 'Bearer ' + current,
+          Accept: 'application/vnd.github+json',
+        },
+      });
+      if (token !== current) return '已变更，跳过本次结果';
+      if (res.ok) return '有效（' + maskedToken(current) + '）';
+      if (res.status === 401) return '已失效（' + maskedToken(current) + '）';
+      return '检查失败（HTTP ' + res.status + '）';
+    } catch (err) {
+      if (token !== current) return '已变更，跳过本次结果';
+      return '不可达（' + err.message + '）';
+    }
+  }
+
+  async function reportHealth() {
+    if (healthBusy) return;
+    healthBusy = true;
+    try {
+      const stored = await chrome.storage.local.get('linkStatus');
+      const linkText = describeLink(stored.linkStatus);
+      const tokenText = await probeToken();
+      log('状态检查：本地 MCP ' + linkText + '；GitHub token ' + tokenText);
+    } finally {
+      healthBusy = false;
+    }
+  }
+
+  function startHealthCheck() {
+    if (healthTimer) return;
+    reportHealth();
+    healthTimer = setInterval(reportHealth, HEALTH_INTERVAL_MS);
+  }
+
+  function stopHealthCheck() {
+    if (!healthTimer) return;
+    clearInterval(healthTimer);
+    healthTimer = null;
   }
 
   async function init() {
@@ -235,7 +328,10 @@
 
   el.btnAuthorize.addEventListener('click', startAuthorization);
   el.btnClear.addEventListener('click', clearToken);
+  el.btnCopyCode.addEventListener('click', copyDeviceCode);
+  el.btnReconnect.addEventListener('click', reconnectLink);
   window.addEventListener('pagehide', stopPoller);
+  window.addEventListener('pagehide', stopHealthCheck);
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.linkStatus) {
@@ -244,5 +340,6 @@
   });
 
   initLink();
-  init();
+  // 等 init 读完本机 token 再开始检查，避免首帧误报"未授权"
+  init().finally(startHealthCheck);
 })();

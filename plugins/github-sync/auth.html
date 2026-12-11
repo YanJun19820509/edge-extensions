@@ -7,50 +7,97 @@
   <link rel="stylesheet" href="auth.css">
 </head>
 <body>
-  <h1>GitHub 同步</h1>
-  <p class="hint">先完成 GitHub 设备授权，扩展会在本机保存 token，供后续同步调用使用。</p>
+  <div class="page">
+    <header class="hero">
+      <img class="hero-icon" src="assets/icon48.png" alt="">
+      <div class="hero-text">
+        <h1>GitHub 同步</h1>
+        <p>完成 GitHub 设备授权后，扩展会在本机保存 token，供后续同步调用使用。</p>
+      </div>
+    </header>
 
-  <fieldset>
-    <legend>1. 开始授权</legend>
-    <p class="hint">点击下方按钮会生成设备码，在 GitHub 上确认后自动完成授权，无需填写任何 Client ID。</p>
-    <div class="row">
-      <button id="btnAuthorize">开始设备授权</button>
-      <button id="btnClear">清除 Token</button>
-    </div>
-    <details id="advancedSettings" class="advanced">
-      <summary>高级设置：自定义 Client ID</summary>
-      <label>Client ID
-        <input type="text" id="clientId" class="wide" placeholder="Ov23li...">
-      </label>
-      <p class="hint">留空则使用插件内置的 OAuth App；仅当你要换成自己注册的 App 时才需要填写。</p>
-    </details>
-  </fieldset>
+    <main class="stack">
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">
+            <h2>开始授权</h2>
+            <p class="hint">点击下方按钮会生成设备码，在 GitHub 上确认后自动完成授权，无需填写任何 Client ID。</p>
+          </div>
+        </div>
+        <div class="row">
+          <button id="btnAuthorize" class="btn btn-primary">开始设备授权</button>
+          <button id="btnClear" class="btn btn-danger">清除 Token</button>
+        </div>
+        <div class="status-list">
+          <div class="status-item">
+            <span class="status-key">账号</span>
+            <span id="account" class="status-val">未登录</span>
+          </div>
+          <div class="status-item">
+            <span class="status-key">Token</span>
+            <span id="tokenState" class="status-val">未保存</span>
+          </div>
+        </div>
+        <p class="status-line" id="status">-</p>
+        <details id="advancedSettings" class="advanced">
+          <summary>高级设置：自定义 Client ID</summary>
+          <div class="advanced-body">
+            <label class="field">
+              <span>Client ID</span>
+              <input type="text" id="clientId" class="wide" placeholder="Ov23li...">
+            </label>
+            <p class="hint">留空则使用插件内置的 OAuth App；仅当你要换成自己注册的 App 时才需要填写。</p>
+          </div>
+        </details>
+      </section>
 
-  <fieldset id="deviceSection" hidden>
-    <legend>2. 在 GitHub 确认授权</legend>
-    <p>设备码：<span id="userCode">-</span></p>
-    <p>
-      <a id="verificationLink" class="button-link" href="#" target="_blank" rel="noopener">打开 GitHub 授权页面</a>
-      <span class="hint">（页面会自动填入设备码）</span>
-    </p>
-    <p class="hint" id="deviceHint"></p>
-  </fieldset>
+      <section id="deviceSection" class="card card-accent" hidden>
+        <div class="card-head">
+          <span class="step">2</span>
+          <div class="card-title">
+            <h2>在 GitHub 确认授权</h2>
+            <p class="hint">打开授权页面并在其中确认下方设备码。</p>
+          </div>
+        </div>
+        <div class="device-code">
+          <span class="device-code-label">设备码</span>
+          <span id="userCode">-</span>
+          <button id="btnCopyCode" class="btn btn-copy" type="button">复制</button>
+        </div>
+        <div class="row">
+          <a id="verificationLink" class="button-link" href="#" target="_blank" rel="noopener">打开 GitHub 授权页面</a>
+          <span class="hint">页面会自动填入设备码</span>
+        </div>
+        <p class="hint" id="deviceHint"></p>
+      </section>
 
-  <fieldset>
-    <legend>本地 MCP 连接</legend>
-    <p class="hint">扩展用内置握手常量自动连接本地 MCP 进程，无需填写任何 token。</p>
-    <p>连接状态：<span id="linkState">-</span></p>
-  </fieldset>
+      <section class="card">
+        <div class="card-head plain">
+          <div class="card-title">
+            <h2>本地 MCP 连接</h2>
+            <p class="hint">扩展用内置握手常量自动连接本地 MCP 进程，无需填写任何 token。</p>
+          </div>
+        </div>
+        <div class="status-list">
+          <div class="status-item">
+            <span class="status-key">连接状态</span>
+            <span id="linkState" class="status-val">-</span>
+          </div>
+        </div>
+        <div class="row">
+          <button id="btnReconnect" class="btn btn-secondary">重新连接</button>
+        </div>
+      </section>
 
-  <fieldset>
-    <legend>当前状态</legend>
-    <p>账号：<span id="account">未登录</span></p>
-    <p>Token：<span id="tokenState">未保存</span></p>
-    <p class="hint" id="status">-</p>
-  </fieldset>
-
-  <h2>日志</h2>
-  <div id="log"></div>
+      <section class="console">
+        <div class="console-head">
+          <span class="console-dot"></span>
+          <span>日志</span>
+        </div>
+        <div id="log"></div>
+      </section>
+    </main>
+  </div>
 
   <script src="js/device-flow.js"></script>
   <script src="auth.js"></script>
