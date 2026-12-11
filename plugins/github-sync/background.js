@@ -63,8 +63,15 @@ link.connect();
 chrome.runtime.onStartup.addListener(() => link.reconnect());
 chrome.runtime.onInstalled.addListener(() => link.reconnect());
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message && message.type === 'link:reconnect') {
+  if (!message) return;
+  if (message.type === 'link:reconnect') {
     link.reconnect();
     sendResponse({ ok: true });
+    return;
+  }
+  // 页面轮询用：返回真实连接状态，而不是读取可能已冻结的 storage 快照
+  if (message.type === 'link:status') {
+    const status = link.status;
+    sendResponse({ ok: true, connected: status.connected, readyState: status.readyState });
   }
 });

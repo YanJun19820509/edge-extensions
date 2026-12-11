@@ -66,7 +66,8 @@ export async function startWsServer({ port, pairToken, link, host = '127.0.0.1',
     socket.on('error', (err) => logger('WebSocket 错误：' + err.message));
   });
 
-  // 心跳保活，同时让 MV3 service worker 的 WebSocket 活动重置空闲计时
+  // 协议级 ping 只用于探测对端是否存活；浏览器对 pong 的自动应答不产生 JS 事件，
+  // 不能重置 MV3 service worker 的空闲计时。真正的保活由扩展每 20 秒发送的 heartbeat 数据帧完成。
   const heartbeat = setInterval(() => {
     for (const socket of wss.clients) {
       if (socket.readyState === 1) socket.ping();

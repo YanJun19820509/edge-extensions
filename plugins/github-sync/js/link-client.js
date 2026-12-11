@@ -1,5 +1,7 @@
 // 与本地 MCP 进程的 WebSocket 连接：配对、重连、请求路由
 const MAX_BACKOFF_MS = 30000;
+// MV3 保活：配对后每 20 秒发一条数据帧，Chrome 116+ 据此重置 service worker 的 30 秒空闲计时
+const KEEPALIVE_MS = 20000;
 
 export class LinkClient {
   constructor({ url, pairToken, onStatus, onRequest }) {
@@ -11,6 +13,16 @@ export class LinkClient {
     this.attempt = 0;
     this.reconnectTimer = null;
     this.rejected = false;
+    this.paired = false;
+    this.keepAliveTimer = null;
+  }
+
+  /** 供页面探活：是否已完成配对，以及底层 socket 的 readyState */
+  get status() {
+    return {
+      connected: this.paired,
+      readyState: this.socket ? this.socket.readyState : null,
+    };
   }
 
   /** 手动重连时调用 */
@@ -44,7 +56,11 @@ export class LinkClient {
 
     socket.addEventListener('close', () => {
       const isCurrent = this.socket === socket;
-      if (isCurrent) this.socket = null;
+      if (isCurrent) {
+        this.socket = null;
+        this.paired = false;
+        this.stopKeepAlive();
+      }
       if (isCurrent && !this.rejected) this.scheduleReconnect('本地 MCP 进程未连接');
     });
 
@@ -63,6 +79,8 @@ export class LinkClient {
 
     if (message.type === 'paired') {
       this.attempt = 0;
+      this.paired = true;
+      this.startKeepAlive();
       this.onStatus({ state: 'connected', detail: '已与本地 MCP 进程配对' });
       return;
     }
@@ -111,7 +129,25 @@ export class LinkClient {
     if (!this.socket) return;
     const socket = this.socket;
     this.socket = null;
+    this.paired = false;
+    this.stopKeepAlive();
     socket.close();
+  }
+
+  // 定时发送数据帧属于 WebSocket 活动，能重置 service worker 空闲计时；协议级 ping 不产生 JS 事件，起不到保活作用
+  startKeepAlive() {
+    this.stopKeepAlive();
+    this.keepAliveTimer = setInterval(() => {
+      this.send({ type: 'heartbeat' });
+      // 同时刷新连接快照的时间戳，页面据此判断状态是否已过期
+      this.onStatus({ state: 'connected', detail: '已与本地 MCP 进程配对' });
+    }, KEEPALIVE_MS);
+  }
+
+  stopKeepAlive() {
+    if (!this.keepAliveTimer) return;
+    clearInterval(this.keepAliveTimer);
+    this.keepAliveTimer = null;
   }
 
   scheduleReconnect(detail) {

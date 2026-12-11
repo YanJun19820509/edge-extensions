@@ -6,6 +6,8 @@
   const STORAGE_KEYS = ['clientId', 'token'];
   // 状态检查间隔：每 5 秒判断一次 token 有效性与本地 MCP 连接状态
   const HEALTH_INTERVAL_MS = 5000;
+  // 连接快照超过该时长未刷新，判定 worker 心跳已停（保活间隔 20 秒，容忍两次丢失）
+  const STALE_MS = 45000;
   // 日志区最多保留的行数，避免心跳日志无限堆积
   const MAX_LOG_LINES = 200;
   // 内置 OAuth App 的 Client ID（公开值，不是密钥）；高级设置里可覆盖
@@ -41,6 +43,8 @@
   let poller = null;
   let healthTimer = null;
   let healthBusy = false;
+  let lastLinkState = null;
+  let staleWarned = false;
 
   function log(msg) {
     const time = new Date().toLocaleTimeString();
@@ -232,12 +236,21 @@
   }
 
   function renderLinkStatus(status) {
-    if (!status) {
+    if (!status || !status.state) {
       el.linkState.textContent = '未连接';
+      noteLinkState('unknown', '未连接');
       return;
     }
     const base = LINK_STATE_TEXT[status.state] || status.state;
     el.linkState.textContent = status.detail ? base + '：' + status.detail : base;
+    noteLinkState(status.state, el.linkState.textContent);
+  }
+
+  // 只在状态跃迁时写日志，避免心跳刷新和 5 秒巡检刷屏
+  function noteLinkState(state, text) {
+    if (state === lastLinkState) return;
+    lastLinkState = state;
+    log('本地 MCP 连接状态变为：' + text);
   }
 
   async function reconnectLink() {
@@ -287,14 +300,52 @@
     }
   }
 
+  // 向 service worker 主动探活：消息会唤醒休眠的 worker，唤醒后其顶层代码会自动重连
+  async function probeLink() {
+    try {
+      const response = await chrome.runtime.sendMessage({ type: 'link:status' });
+      if (!response || response.ok !== true) return { ok: false, error: '返回格式异常' };
+      let status;
+      if (response.connected) {
+        status = { state: 'connected', detail: '已与本地 MCP 进程配对' };
+      } else if (response.readyState === 0 || response.readyState === 1) {
+        status = { state: 'connecting', detail: 'socket readyState ' + response.readyState };
+      } else {
+        status = { state: 'offline', detail: 'socket readyState ' + response.readyState };
+      }
+      return { ok: true, status: status };
+    } catch (err) {
+      return { ok: false, error: err.message || String(err) };
+    }
+  }
+
+  // 快照长期不刷新说明 worker 的心跳已停，多半被浏览器休眠
+  async function warnIfStatusStale() {
+    const stored = await chrome.storage.local.get('linkStatus');
+    const status = stored.linkStatus;
+    const stale = status && status.state === 'connected' && status.at && Date.now() - status.at > STALE_MS;
+    if (!stale) {
+      staleWarned = false;
+      return;
+    }
+    if (staleWarned) return;
+    staleWarned = true;
+    log('警告：连接状态快照已 ' + Math.round((Date.now() - status.at) / 1000) + ' 秒未刷新，service worker 可能已休眠');
+  }
+
   async function reportHealth() {
     if (healthBusy) return;
     healthBusy = true;
     try {
-      const stored = await chrome.storage.local.get('linkStatus');
-      const linkText = describeLink(stored.linkStatus);
+      const live = await probeLink();
       const tokenText = await probeToken();
-      log('状态检查：本地 MCP ' + linkText + '；GitHub token ' + tokenText);
+      if (live.ok) {
+        log('状态检查：本地 MCP ' + describeLink(live.status) + '；GitHub token ' + tokenText);
+        renderLinkStatus(live.status);
+      } else {
+        log('状态检查：本地 MCP 无响应（' + live.error + '）；GitHub token ' + tokenText);
+      }
+      await warnIfStatusStale();
     } finally {
       healthBusy = false;
     }
