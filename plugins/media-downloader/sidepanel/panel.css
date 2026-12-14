@@ -72,6 +72,8 @@ body {
   color: var(--text);
   font: 13px/1.5 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 /* 顶部 */
@@ -504,4 +506,116 @@ body {
 
 .foot .is-error {
   color: var(--danger);
+}
+
+/* 窄屏：压缩留白，避免工具栏换行（放在触屏规则之前，保证触屏的尺寸规则优先生效） */
+@media (max-width: 380px) {
+  .head {
+    padding: 12px 12px 8px;
+    gap: 8px;
+  }
+
+  .tabs {
+    padding: 8px 10px 4px;
+  }
+
+  .toolbar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding: 7px 10px;
+    gap: 6px;
+  }
+
+  .list {
+    padding: 6px 8px;
+  }
+
+  .row {
+    gap: 8px;
+  }
+
+  .thumb {
+    width: 46px;
+    height: 46px;
+    flex: 0 0 46px;
+  }
+}
+
+/* 触屏设备：面板占满可视区，放大点击区域，并取消依赖 hover 的反馈 */
+@media (pointer: coarse) {
+  html,
+  body {
+    width: 100vw;
+    height: 100vh;
+  }
+
+  .icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+  }
+
+  .icon-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .icon-btn:hover {
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  .tab {
+    padding: 10px 4px;
+    font-size: 13px;
+  }
+
+  .select-all {
+    font-size: 12.5px;
+  }
+
+  .select-all input {
+    width: 16px;
+    height: 16px;
+  }
+
+  .btn {
+    padding: 9px 13px;
+    font-size: 12.5px;
+  }
+
+  .btn.primary:hover {
+    background: var(--brand);
+  }
+
+  .btn.ghost:hover {
+    background: var(--brand-soft);
+  }
+
+  .row {
+    padding: 10px 8px;
+  }
+
+  .row:hover {
+    border-color: var(--line);
+    box-shadow: none;
+  }
+
+  .row:active {
+    border-color: var(--brand-border);
+    background: var(--surface);
+  }
+
+  .row .check input {
+    width: 18px;
+    height: 18px;
+  }
+
+  .dl {
+    padding: 9px 12px;
+    font-size: 12.5px;
+  }
+
+  .dl:hover {
+    background: var(--brand-soft);
+  }
 }

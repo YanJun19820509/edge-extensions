@@ -3,6 +3,12 @@
  * 展示当前标签页的媒体资源，支持分类筛选、多选下载、全部下载与 HLS 合并进度。
  */
 
+/* 面板作为独立窗口打开时，地址栏会带上来源窗口 id，用于锁定要抓取的标签页 */
+const sourceWindowId = (() => {
+  const value = Number(new URLSearchParams(location.search).get('windowId'));
+  return Number.isInteger(value) && value > 0 ? value : null;
+})();
+
 const state = {
   tabId: null,
   tabUrl: '',
@@ -26,7 +32,6 @@ const els = {
   downloadSelected: document.getElementById('downloadSelected'),
   downloadAll: document.getElementById('downloadAll'),
   refreshBtn: document.getElementById('refreshBtn'),
-  overlayBtn: document.getElementById('overlayBtn'),
   jobs: document.getElementById('jobs'),
   status: document.getElementById('status'),
 };
@@ -97,9 +102,32 @@ function iconSvg(kind) {
 /* 数据加载                                                           */
 /* ------------------------------------------------------------------ */
 
+/** 面板是独立窗口，需要定位来源浏览器窗口里的当前标签页 */
+async function currentTargetTab() {
+  const query =
+    sourceWindowId == null
+      ? { active: true, lastFocusedWindow: true }
+      : { active: true, windowId: sourceWindowId };
+  try {
+    const tabs = await chrome.tabs.query(query);
+    if (tabs && tabs[0]) return tabs[0];
+  } catch {
+    // 来源窗口已关闭，退回最近聚焦的窗口
+  }
+  if (sourceWindowId == null) return null;
+  try {
+    const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    const tab = (tabs && tabs[0]) || null;
+    // 来源窗口已关闭时，最近聚焦的可能是面板窗口自己，此时按无目标处理
+    if (tab && /^chrome-extension:/i.test(tab.url || '')) return null;
+    return tab;
+  } catch {
+    return null;
+  }
+}
+
 async function load(options = {}) {
-  const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  const tab = tabs && tabs[0];
+  const tab = await currentTargetTab();
   if (!tab || tab.id == null) {
     setStatus('未找到当前标签页', true);
     return;
@@ -446,24 +474,8 @@ els.refreshBtn.addEventListener('click', () => {
   load({ scan: true });
 });
 
-els.overlayBtn.addEventListener('click', async () => {
-  if (state.unsupported || state.tabId == null) {
-    setStatus('当前页面不支持悬浮面板', true);
-    return;
-  }
-  try {
-    const response = await chrome.runtime.sendMessage({ type: 'md:toggleOverlay', tabId: state.tabId });
-    if (response && response.ok) {
-      setStatus(response.open ? '已在页面上显示悬浮面板' : '已关闭页面悬浮面板');
-    } else {
-      setStatus((response && response.error) || '无法打开悬浮面板', true);
-    }
-  } catch {
-    setStatus('无法打开悬浮面板', true);
-  }
-});
-
-chrome.tabs.onActivated.addListener(() => {
+chrome.tabs.onActivated.addListener(({ windowId }) => {
+  if (sourceWindowId != null && windowId !== sourceWindowId) return;
   state.pickedFor = null;
   load();
 });

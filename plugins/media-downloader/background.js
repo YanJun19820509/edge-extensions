@@ -5,13 +5,31 @@
  *  1. 通过 webRequest 嗅探页面加载的图片 / 音频 / 视频 / m3u8 资源
  *  2. 汇总内容脚本上报的页面内媒体（含 blob 视频）
  *  3. 调度下载：直链走 chrome.downloads，blob/data 交回页面内下载，HLS 交给 offscreen 合并
- *  4. 右键菜单、快捷键、角标计数、侧边栏行为
+ *  4. 右键菜单、快捷键、角标计数、吸附在浏览器右侧的面板窗口
  */
 
 const STORE = {
   media: 'md:media:',
   scan: 'md:scan:',
 };
+
+/** 移动端（Edge / Chrome Android）缺少较多桌面专属 API，用空事件兜底避免顶层注册抛错 */
+const NOOP_EVENT = {
+  addListener() {},
+  removeListener() {},
+  hasListener() {
+    return false;
+  },
+};
+
+/** 安全读取 chrome 上的可选 API，缺失时返回 undefined */
+function optionalApi(path) {
+  try {
+    return path.split('.').reduce((obj, key) => (obj == null ? undefined : obj[key]), chrome);
+  } catch {
+    return undefined;
+  }
+}
 
 const MAX_NETWORK_PER_TAB = 800;
 const MAX_SCAN_PER_FRAME = 400;
@@ -532,7 +550,7 @@ async function clearTab(tabId) {
 /* 网络嗅探                                                           */
 /* ------------------------------------------------------------------ */
 
-chrome.webRequest.onHeadersReceived.addListener(
+(optionalApi('webRequest.onHeadersReceived') || NOOP_EVENT).addListener(
   (details) => {
     if (details.tabId == null || details.tabId < 0) return;
     if (!/^https?:/i.test(details.url)) return;
@@ -590,7 +608,7 @@ function pruneFrame(tabId, frameId, documentId) {
   scheduleNotify(tabId);
 }
 
-chrome.webNavigation.onCommitted.addListener((details) => {
+(optionalApi('webNavigation.onCommitted') || NOOP_EVENT).addListener((details) => {
   if (details.tabId == null || details.tabId < 0) return;
   if (!/^(https?|file):/i.test(details.url || '')) return;
 
@@ -684,8 +702,12 @@ async function handleDownload(item, tabId) {
   if (!item || typeof item.url !== 'string' || !item.url) throw new Error('缺少媒体地址');
   if (tabId == null) throw new Error('缺少标签页信息');
 
-  // blob / data 只能由原页面取回内容后触发下载
-  if (item.url.startsWith('blob:') || item.url.startsWith('data:')) {
+  // blob / data 只能由原页面取回内容；移动端可能没有 chrome.downloads，同样走页面内下载
+  if (
+    item.url.startsWith('blob:') ||
+    item.url.startsWith('data:') ||
+    !optionalApi('downloads.download')
+  ) {
     const frameId = Number.isInteger(item.frameId) ? item.frameId : 0;
     let result;
     try {
@@ -713,7 +735,7 @@ async function handleDownload(item, tabId) {
   return { ok: true, mode: 'direct', downloadId };
 }
 
-chrome.downloads.onChanged.addListener((delta) => {
+(optionalApi('downloads.onChanged') || NOOP_EVENT).addListener((delta) => {
   const info = downloadJobs.get(delta.id);
   if (!info) return;
   const state = delta.state && delta.state.current;
@@ -745,6 +767,9 @@ chrome.downloads.onChanged.addListener((delta) => {
 /* ------------------------------------------------------------------ */
 
 async function ensureOffscreen() {
+  if (!optionalApi('offscreen.createDocument')) {
+    throw new Error('当前浏览器不支持 HLS 分片合并（缺少离屏文档能力），请改用电脑端下载');
+  }
   if (creatingOffscreen) return creatingOffscreen;
   const exists =
     typeof chrome.runtime.getContexts === 'function'
@@ -948,15 +973,140 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 /* 右键菜单 / 快捷键 / 标签页生命周期                                 */
 /* ------------------------------------------------------------------ */
 
-function setupPanelBehavior() {
-  if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
-    chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+const PANEL_PAGE = 'sidepanel/panel.html';
+/** 面板窗口宽度；高度与当前浏览器窗口一致，贴在其右边缘 */
+const PANEL_WIDTH = 400;
+let panelWindowId = null;
+
+function panelPageUrl(sourceWindowId) {
+  const url = chrome.runtime.getURL(PANEL_PAGE);
+  return sourceWindowId == null ? url : url + '?windowId=' + sourceWindowId;
+}
+
+async function focusedBrowserWindow() {
+  try {
+    const win = await chrome.windows.getLastFocused();
+    if (win && win.id != null) return win;
+  } catch {
+    // 忽略，退化为浏览器默认尺寸
+  }
+  return null;
+}
+
+/** 找到已打开的面板窗口（Service Worker 休眠后会丢失内存记录，需要按地址回查） */
+async function findPanelWindowId() {
+  if (panelWindowId != null) return panelWindowId;
+  if (!optionalApi('windows.getAll')) return null;
+  try {
+    const windows = await chrome.windows.getAll({ populate: true });
+    const target = chrome.runtime.getURL(PANEL_PAGE);
+    for (const win of windows) {
+      const tabs = win.tabs || [];
+      if (tabs.some((tab) => (tab.url || '').startsWith(target))) {
+        panelWindowId = win.id;
+        return panelWindowId;
+      }
+    }
+  } catch {
+    // 忽略，按未打开处理
+  }
+  return null;
+}
+
+let openingPanel = null;
+
+/** 打开（或聚焦）吸附在浏览器右侧的面板窗口 */
+async function openPanelWindow() {
+  if (!optionalApi('windows.create')) return false;
+  // 连点图标时合并为一次，避免开出多个窗口
+  if (openingPanel) return openingPanel;
+  openingPanel = createOrFocusPanel().finally(() => {
+    openingPanel = null;
+  });
+  return openingPanel;
+}
+
+async function createOrFocusPanel() {
+  const existing = await findPanelWindowId();
+  if (existing != null) {
+    try {
+      await chrome.windows.update(existing, { focused: true });
+      return true;
+    } catch {
+      panelWindowId = null;
+    }
+  }
+
+  const source = await focusedBrowserWindow();
+  const bounds =
+    source && typeof source.width === 'number'
+      ? {
+          left: (source.left || 0) + source.width - PANEL_WIDTH,
+          top: source.top || 0,
+          height: source.height,
+        }
+      : {};
+
+  const created = await chrome.windows.create({
+    url: panelPageUrl(source ? source.id : null),
+    type: 'popup',
+    focused: true,
+    width: PANEL_WIDTH,
+    ...bounds,
+  });
+  panelWindowId = created && created.id != null ? created.id : null;
+  return true;
+}
+
+function setupActionEntry() {
+  // 桌面端点击图标打开独立面板窗口，必须清空 action 弹窗并关掉侧边栏点击行为，
+  // 否则点击事件会被弹窗/侧边栏吞掉，表现为点击无反应；
+  // 移动端缺少 windows 能力，退回原生 action 弹窗，由页面自身撑满可视区
+  if (!optionalApi('windows.create')) {
+    applyPopup(PANEL_PAGE);
+    return;
+  }
+
+  const setPanelBehavior = optionalApi('sidePanel.setPanelBehavior');
+  if (setPanelBehavior) {
+    try {
+      Promise.resolve(setPanelBehavior.call(chrome.sidePanel, { openPanelOnActionClick: false })).catch(
+        () => {}
+      );
+    } catch {
+      // 忽略
+    }
+  }
+
+  const getPopup = optionalApi('action.getPopup');
+  if (!getPopup) return;
+  try {
+    const current = getPopup.call(chrome.action, {});
+    Promise.resolve(current)
+      .then((popup) => {
+        if (popup) applyPopup('');
+      })
+      .catch(() => {});
+  } catch {
+    // 忽略
+  }
+}
+
+function applyPopup(popup) {
+  const setPopup = optionalApi('action.setPopup');
+  if (!setPopup) return;
+  try {
+    Promise.resolve(setPopup.call(chrome.action, { popup })).catch(() => {});
+  } catch {
+    // 个别浏览器不支持弹窗，忽略
   }
 }
 
 let menusCreated = false;
 
 function createMenus() {
+  // 移动端没有右键菜单
+  if (!chrome.contextMenus) return;
   // onInstalled 与 onStartup 可能在同一会话内先后/并发触发，重复创建会报 duplicate id
   if (menusCreated) return;
   menusCreated = true;
@@ -982,15 +1132,15 @@ function createMenus() {
 
 chrome.runtime.onInstalled.addListener(() => {
   createMenus();
-  setupPanelBehavior();
+  setupActionEntry();
 });
 
 chrome.runtime.onStartup.addListener(() => {
   createMenus();
-  setupPanelBehavior();
+  setupActionEntry();
 });
 
-chrome.contextMenus.onClicked.addListener((info, tab) => {
+(optionalApi('contextMenus.onClicked') || NOOP_EVENT).addListener((info, tab) => {
   const tabId = tab && tab.id != null ? tab.id : null;
 
   if (info.menuItemId === 'md-toggle-overlay') {
@@ -1016,7 +1166,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   });
 });
 
-chrome.commands.onCommand.addListener((command, tab) => {
+(optionalApi('commands.onCommand') || NOOP_EVENT).addListener((command, tab) => {
   if (command === 'toggle-media-panel' && tab && tab.id != null) {
     toggleOverlay(tab.id).catch(() => {});
   }
@@ -1041,9 +1191,21 @@ chrome.tabs.onActivated.addListener(({ tabId }) => {
   updateBadge(tabId);
 });
 
+(optionalApi('action.onClicked') || NOOP_EVENT).addListener(() => {
+  openPanelWindow().catch(() => {});
+});
+
+if (optionalApi('windows.onRemoved')) {
+  chrome.windows.onRemoved.addListener((windowId) => {
+    if (windowId === panelWindowId) panelWindowId = null;
+  });
+}
+
 /* ------------------------------------------------------------------ */
 /* 启动                                                               */
 /* ------------------------------------------------------------------ */
 
-chrome.action.setBadgeBackgroundColor({ color: '#2563eb' }).catch(() => {});
-setupPanelBehavior();
+if (optionalApi('action.setBadgeBackgroundColor')) {
+  chrome.action.setBadgeBackgroundColor({ color: '#2563eb' }).catch(() => {});
+}
+setupActionEntry();

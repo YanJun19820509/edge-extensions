@@ -312,7 +312,8 @@
     :host { all: initial; }
     * { box-sizing: border-box; }
     .md-wrap {
-      position: fixed; right: 18px; bottom: 18px; width: 340px;
+      position: fixed; right: calc(18px + env(safe-area-inset-right, 0px));
+      bottom: calc(18px + env(safe-area-inset-bottom, 0px)); width: 340px;
       max-width: calc(100vw - 36px); background: #fff; color: #111827;
       border: 1px solid rgba(15, 23, 42, .08); border-radius: 14px;
       box-shadow: 0 18px 48px rgba(15, 23, 42, .28); overflow: hidden;
@@ -373,6 +374,22 @@
       font-size: 12px; padding: 6px 10px; border-radius: 8px; cursor: pointer;
     }
     .md-all:disabled { opacity: .6; cursor: default; }
+    @media (pointer: coarse) {
+      .md-wrap {
+        right: calc(10px + env(safe-area-inset-right, 0px));
+        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+        width: min(360px, calc(100vw - 20px));
+      }
+      .md-icon { width: 34px; height: 34px; }
+      .md-tab { padding: 9px 4px; font-size: 12.5px; }
+      .md-list { max-height: 52vh; }
+      .md-row { padding: 10px 8px; }
+      .md-row:hover { background: transparent; }
+      .md-row:active { background: #f1f5f9; }
+      .md-dl { padding: 9px 12px; }
+      .md-dl:hover { background: #eff6ff; }
+      .md-all { padding: 9px 12px; }
+    }
   `;
 
   function kindIcon(kind) {

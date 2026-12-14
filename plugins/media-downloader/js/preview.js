@@ -17,6 +17,9 @@
 
   const MIN_SCALE = 0.1;
   const MAX_SCALE = 8;
+  /** 触屏设备：没有滚轮与 Esc，交互改为双指捏合 / 点击按钮 */
+  const COARSE_POINTER =
+    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 
   const PREVIEW_CSS = `
     .mdp-root, .mdp-root * { box-sizing: border-box; }
@@ -65,6 +68,34 @@
       padding: 8px 14px; font-size: 11.5px; color: #94a3b8;
       border-top: 1px solid rgba(148, 163, 184, .18);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    @media (pointer: coarse) {
+      /* 手机：预览铺满可视区，去掉居中留白与圆角 */
+      .mdp-dialog {
+        left: 0; top: 0; transform: none;
+        width: 100%; height: 100%; border: 0; border-radius: 0;
+      }
+      .mdp-head {
+        gap: 8px;
+        padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+      }
+      .mdp-tools { gap: 4px; }
+      .mdp-btn { padding: 8px 10px; font-size: 12.5px; }
+      .mdp-btn:hover { background: rgba(148, 163, 184, .12); }
+      .mdp-btn.mdp-close:hover { background: #2563eb; }
+      .mdp-body { overscroll-behavior: contain; }
+      .mdp-foot {
+        font-size: 11px;
+        padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px));
+      }
+      .mdp-audio-wrap audio { width: min(520px, 92vw); }
+      /* 视频横屏：旋转整个弹窗模拟横屏（网页内无法锁定屏幕方向） */
+      .mdp-root.is-rotated .mdp-dialog {
+        left: 50%; top: 50%;
+        width: 100vh; height: 100vw;
+        width: 100dvh; height: 100dvw;
+        transform: translate(-50%, -50%) rotate(90deg);
+      }
     }
   `;
 
@@ -138,6 +169,7 @@
       '      <span class="mdp-zoom" data-mdp="zoom" hidden>100%</span>' +
       '      <button class="mdp-btn" data-mdp="zoom-in" title="放大" hidden>＋</button>' +
       '      <button class="mdp-btn" data-mdp="zoom-reset" title="适应窗口" hidden>适应</button>' +
+      '      <button class="mdp-btn" data-mdp="rotate" title="横屏播放" hidden>横屏</button>' +
       '      <button class="mdp-btn mdp-close" data-mdp="close" title="关闭（Esc）">关闭</button>' +
       '    </div>' +
       '  </div>' +
@@ -152,6 +184,7 @@
     const footEl = root.querySelector('[data-mdp="foot"]');
     const zoomEl = root.querySelector('[data-mdp="zoom"]');
     const zoomButtons = [...root.querySelectorAll('[data-mdp="zoom-out"], [data-mdp="zoom-in"], [data-mdp="zoom-reset"]')];
+    const rotateBtn = root.querySelector('[data-mdp="rotate"]');
 
     let imageEl = null;
     let mediaEl = null;
@@ -188,6 +221,13 @@
       applyTransform();
     }
 
+    /** 视频横屏：旋转整个弹窗，规避网页内不能锁定屏幕方向的限制 */
+    function setRotated(on) {
+      root.classList.toggle('is-rotated', on);
+      rotateBtn.textContent = on ? '竖屏' : '横屏';
+      rotateBtn.title = on ? '恢复竖屏' : '横屏播放';
+    }
+
     function clearMedia() {
       if (mediaEl) {
         try {
@@ -220,14 +260,36 @@
       imageEl = null;
     }
 
+    /** 底部提示文案：触屏与桌面分别给出对应操作说明 */
+    function footHint() {
+      return COARSE_POINTER
+        ? '提示：双指捏合缩放，点「关闭」或遮罩退出预览'
+        : '提示：按 Esc 或点击关闭退出预览';
+    }
+
+    /** 播放，并在自动播放被拦截时提示用户手动点击 */
+    function playWithHint(media) {
+      media.addEventListener('playing', () => {
+        if (!root.hidden) footEl.textContent = footHint();
+      });
+      media.play().catch(() => {
+        footEl.textContent = '自动播放被浏览器拦截，请点击播放按钮开始播放';
+      });
+    }
+
+    /** 按容器可视区重算「适应窗口」比例（横竖屏切换、视口变化后复用） */
+    function fitToBody(img) {
+      fitScale = Math.min(
+        1,
+        (bodyEl.clientWidth - 28) / Math.max(1, img.naturalWidth || 0),
+        (bodyEl.clientHeight - 28) / Math.max(1, img.naturalHeight || 0)
+      );
+      if (!(fitScale > 0)) fitScale = 1;
+    }
+
     function bindImage(img, item) {
       img.addEventListener('load', () => {
-        fitScale = Math.min(
-          1,
-          (bodyEl.clientWidth - 28) / Math.max(1, img.naturalWidth || 0),
-          (bodyEl.clientHeight - 28) / Math.max(1, img.naturalHeight || 0)
-        );
-        if (!(fitScale > 0)) fitScale = 1;
+        fitToBody(img);
         scale = fitScale;
         offsetX = 0;
         offsetY = 0;
@@ -247,17 +309,41 @@
         },
         { passive: false }
       );
-      img.addEventListener('dblclick', () => {
-        if (scale > fitScale * 1.5) {
-          resetZoom();
-          return;
-        }
-        scale = Math.min(MAX_SCALE, fitScale * 2);
-        offsetX = 0;
-        offsetY = 0;
-        applyTransform();
-      });
+      if (!COARSE_POINTER) {
+        img.addEventListener('dblclick', () => {
+          if (scale > fitScale * 1.5) {
+            resetZoom();
+            return;
+          }
+          scale = Math.min(MAX_SCALE, fitScale * 2);
+          offsetX = 0;
+          offsetY = 0;
+          applyTransform();
+        });
+      }
+
+      const touches = new Map();
+      let pinch = null;
+
+      const touchDistance = () => {
+        const points = [...touches.values()];
+        if (points.length < 2) return 0;
+        return Math.max(1, Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y));
+      };
+
       img.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'touch') {
+          touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          if (touches.size === 2) {
+            // 第二根手指落下：切换为双指缩放，停止平移
+            dragging = null;
+            pinch = { distance: touchDistance(), scale };
+            event.preventDefault();
+            return;
+          }
+          if (touches.size > 2) return;
+        }
+
         if (event.button !== 0) return;
         event.preventDefault();
         dragging = { x: event.clientX, y: event.clientY, ox: offsetX, oy: offsetY };
@@ -265,12 +351,23 @@
         img.style.cursor = 'grabbing';
       });
       img.addEventListener('pointermove', (event) => {
+        if (event.pointerType === 'touch' && touches.has(event.pointerId)) {
+          touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        }
+        if (pinch) {
+          if (touches.size < 2) return;
+          const distance = touchDistance();
+          scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, pinch.scale * (distance / pinch.distance)));
+          applyTransform();
+          return;
+        }
         if (!dragging) return;
         offsetX = dragging.ox + (event.clientX - dragging.x);
         offsetY = dragging.oy + (event.clientY - dragging.y);
         applyTransform();
       });
       const stopDrag = (event) => {
+        if (touches.delete(event.pointerId) && touches.size < 2) pinch = null;
         if (!dragging) return;
         dragging = null;
         img.style.cursor = 'grab';
@@ -297,6 +394,7 @@
     }
 
     function openVideo(item) {
+      if (COARSE_POINTER) rotateBtn.hidden = false;
       const video = document.createElement('video');
       video.controls = true;
       video.autoplay = true;
@@ -308,7 +406,7 @@
       });
       bodyEl.appendChild(video);
       mediaEl = video;
-      video.play().catch(() => {});
+      playWithHint(video);
     }
 
     function openAudio(item) {
@@ -326,12 +424,14 @@
       wrap.appendChild(audio);
       bodyEl.appendChild(wrap);
       mediaEl = audio;
-      audio.play().catch(() => {});
+      playWithHint(audio);
     }
 
     function open(item) {
       if (!item || !item.url) return;
       clearMedia();
+      setRotated(false);
+      rotateBtn.hidden = true;
 
       const name = item.title || fileNameOf(item.url) || '媒体预览';
       titleEl.textContent = name;
@@ -343,7 +443,7 @@
       ]
         .filter(Boolean)
         .join(' · ');
-      footEl.textContent = '提示：按 Esc 或点击关闭退出预览';
+      footEl.textContent = footHint();
       root.hidden = false;
 
       if (item.hls) {
@@ -363,6 +463,8 @@
 
     function close() {
       clearMedia();
+      setRotated(false);
+      rotateBtn.hidden = true;
       root.hidden = true;
       titleEl.textContent = '预览';
       subEl.textContent = '';
@@ -376,9 +478,21 @@
       else if (action === 'zoom-in') zoomBy(1.25);
       else if (action === 'zoom-out') zoomBy(0.8);
       else if (action === 'zoom-reset') resetZoom();
+      else if (action === 'rotate') setRotated(!root.classList.contains('is-rotated'));
       else if (action === 'body') {
         // 点击空白区域不做处理，避免误关
       }
+    });
+
+    window.addEventListener('resize', () => {
+      if (root.hidden || !imageEl) return;
+      // 仅当仍处于「适应窗口」状态时跟随横竖屏 / 视口变化，保留用户手动缩放的结果
+      if (Math.abs(scale - fitScale) > 0.001) return;
+      fitToBody(imageEl);
+      scale = fitScale;
+      offsetX = 0;
+      offsetY = 0;
+      applyTransform();
     });
 
     document.addEventListener(
