@@ -33,6 +33,38 @@
   const FONT_MAX = 30;
   const WIDTH_MAP = { normal: '720px', wide: '960px' };
 
+  // 顶部「▾」展开区可选的目标语言
+  const TARGET_LANGS = [
+    ['zh', '简体中文'],
+    ['en', '英语'],
+    ['ja', '日语'],
+    ['ko', '韩语'],
+    ['fr', '法语'],
+    ['de', '德语'],
+    ['es', '西班牙语'],
+    ['ru', '俄语'],
+    ['pt', '葡萄牙语'],
+    ['it', '意大利语'],
+    ['ar', '阿拉伯语'],
+    ['hi', '印地语'],
+    ['th', '泰语'],
+    ['vi', '越南语'],
+    ['id', '印尼语'],
+    ['tr', '土耳其语'],
+    ['nl', '荷兰语'],
+    ['pl', '波兰语'],
+    ['uk', '乌克兰语'],
+  ];
+
+  // 手机版 Edge 没有 Esc 键，退出相关文案不再提示 Esc
+  const IS_TOUCH_ONLY = (() => {
+    try {
+      return window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+    } catch (err) {
+      return false;
+    }
+  })();
+
   // 翻译以「块级元素」为单位收集文本，避免嵌套块重复翻译
   const TRANS_BLOCK_SELECTOR =
     'p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th, dd, dt, figcaption';
@@ -124,7 +156,7 @@
       if (stored) settings = Object.assign({}, DEFAULT_SETTINGS, stored);
     });
 
-    // 设置页修改后同步到已打开的阅读视图
+    // 其他标签页或工具栏修改设置后同步到已打开的阅读视图
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'sync') return;
       let changed = false;
@@ -560,29 +592,59 @@
       background: var(--ifr-bg); color: var(--ifr-fg);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       -webkit-font-smoothing: antialiased;
+      -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
     }
     .ifr-root[data-theme="light"] { --ifr-bg:#ffffff; --ifr-fg:#1b1b1f; --ifr-muted:#6b7280; --ifr-line:#e6e8eb; --ifr-panel:rgba(255,255,255,.93); --ifr-accent:#2563eb; }
     .ifr-root[data-theme="sepia"] { --ifr-bg:#f6f0e1; --ifr-fg:#3b3226; --ifr-muted:#8a7a63; --ifr-line:#e3d8c2; --ifr-panel:rgba(246,240,225,.94); --ifr-accent:#a16207; }
     .ifr-root[data-theme="dark"]  { --ifr-bg:#141518; --ifr-fg:#d8d9dc; --ifr-muted:#8b8f96; --ifr-line:#2b2f36; --ifr-panel:rgba(20,21,24,.94);  --ifr-accent:#60a5fa; }
 
-    .ifr-toolbar {
+    /* 工具栏与展开区一起吸顶：页面已滚动时展开也能立刻看到设置 */
+    .ifr-header {
       position: sticky; top: 0; z-index: 5;
-      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-      padding: 10px 20px; background: var(--ifr-panel);
+      background: var(--ifr-panel);
       backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--ifr-line);
     }
+    .ifr-toolbar {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 10px 20px;
+    }
+    .ifr-more-panel {
+      display: flex; flex-direction: column; gap: 8px;
+      padding: 10px 20px 12px; border-top: 1px solid var(--ifr-line);
+    }
+    .ifr-more-panel[hidden] { display: none; }
+    .ifr-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .ifr-brand { font-size: 13px; color: var(--ifr-muted); letter-spacing: .06em; white-space: nowrap; }
     .ifr-spacer { flex: 1; }
-    .ifr-divider { width: 1px; height: 18px; background: var(--ifr-line); }
     .ifr-btn {
       appearance: none; border: 1px solid var(--ifr-line); background: transparent; color: var(--ifr-fg);
       border-radius: 8px; padding: 6px 10px; font-size: 13px; line-height: 1.2; cursor: pointer;
       font-family: inherit; transition: color .15s, border-color .15s, background-color .15s;
+      -webkit-tap-highlight-color: transparent;
     }
     .ifr-btn:hover { border-color: var(--ifr-accent); color: var(--ifr-accent); }
+    .ifr-btn:active { filter: brightness(.93); }
     .ifr-btn.is-on { background: var(--ifr-accent); border-color: var(--ifr-accent); color: #fff; }
     .ifr-close { font-weight: 600; }
+    .ifr-more { min-width: 34px; text-align: center; font-weight: 600; }
+    .ifr-field {
+      display: inline-flex; align-items: center; gap: 6px;
+      color: var(--ifr-muted); font-size: 12px;
+    }
+    .ifr-select {
+      border: 1px solid var(--ifr-line); border-radius: 8px;
+      padding: 5px 8px; background: var(--ifr-bg); color: var(--ifr-fg);
+      font-family: inherit; font-size: 12px; cursor: pointer;
+    }
+    .ifr-select:hover { border-color: var(--ifr-accent); }
+    .ifr-color {
+      width: 36px; height: 26px; padding: 0; border: 1px solid var(--ifr-line);
+      border-radius: 8px; background: transparent; cursor: pointer;
+    }
+    .ifr-color:hover { border-color: var(--ifr-accent); }
+    .ifr-color::-webkit-color-swatch-wrapper { padding: 3px; }
+    .ifr-color::-webkit-color-swatch { border: none; border-radius: 5px; }
 
     .ifr-main { max-width: var(--ifr-width, 720px); margin: 0 auto; padding: 44px 24px 100px; }
     .ifr-title { margin: 0 0 14px; font-size: 1.75em; line-height: 1.35; font-weight: 700; letter-spacing: .01em; }
@@ -632,10 +694,21 @@
     }
     .ifr-foot { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--ifr-line); color: var(--ifr-muted); font-size: 12px; }
 
-    @media (max-width: 600px) {
+    /* 手机 / 触屏设备：紧凑布局、加大触控目标、关闭模糊与半透明背景 */
+    @media (max-width: 600px), (hover: none) and (pointer: coarse) {
       .ifr-brand { display: none; }
-      .ifr-toolbar { padding: 8px 12px; gap: 6px; }
-      .ifr-main { padding: 28px 16px 80px; }
+      .ifr-header {
+        background: var(--ifr-bg);
+        backdrop-filter: none; -webkit-backdrop-filter: none;
+      }
+      .ifr-toolbar { padding: 8px 10px; gap: 6px; }
+      .ifr-more-panel { padding: 10px 10px 12px; gap: 8px; }
+      .ifr-row { gap: 6px; }
+      .ifr-btn { min-height: 40px; padding: 8px 12px; font-size: 13px; }
+      .ifr-more { min-width: 44px; }
+      .ifr-select { padding: 8px; font-size: 13px; }
+      .ifr-color { width: 44px; height: 34px; }
+      .ifr-main { padding: 24px 16px 80px; }
       .ifr-title { font-size: 1.4em; }
     }
   `;
@@ -665,6 +738,19 @@
 
     const widthBtn = shadowRoot.querySelector('[data-act="width"]');
     if (widthBtn) widthBtn.textContent = settings.width === 'wide' ? '标准宽' : '宽屏';
+
+    const langSelect = shadowRoot.querySelector('[data-setting="targetLang"]');
+    if (langSelect) langSelect.value = normalizeLang(settings.targetLang) || 'zh';
+
+    const textColorInput = shadowRoot.querySelector('[data-setting="transTextColor"]');
+    if (textColorInput) {
+      textColorInput.value = safeColor(settings.transTextColor, DEFAULT_SETTINGS.transTextColor);
+    }
+
+    const bgColorInput = shadowRoot.querySelector('[data-setting="transBgColor"]');
+    if (bgColorInput) {
+      bgColorInput.value = safeColor(settings.transBgColor, DEFAULT_SETTINGS.transBgColor);
+    }
   }
 
   function saveSettings() {
@@ -1103,6 +1189,18 @@
   /* 阅读视图                                                           */
   /* ------------------------------------------------------------------ */
 
+  /** 展开 / 收起顶部「其他功能」区域，箭头方向跟随状态变化 */
+  function toggleMorePanel(btn) {
+    const panel = shadowRoot ? shadowRoot.querySelector('.ifr-more-panel') : null;
+    if (!panel) return;
+    const expanded = panel.hidden;
+    panel.hidden = !expanded;
+    btn.textContent = expanded ? '▴' : '▾';
+    btn.title = expanded ? '收起' : '更多设置';
+    btn.setAttribute('aria-label', btn.title);
+    btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  }
+
   function buildHost(article) {
     const host = document.createElement('div');
     host.id = HOST_ID;
@@ -1117,28 +1215,55 @@
     metaParts.push('约 ' + readingMinutes + ' 分钟');
     metaParts.push('已移除 ' + article.mediaCount + ' 处图片/媒体');
 
+    // 手机端（Edge 手机版）没有 Esc 键，不展示 Esc 相关文案
+    const exitLabel = IS_TOUCH_ONLY ? '退出' : '退出 Esc';
+    const exitTitle = IS_TOUCH_ONLY ? '退出阅读模式' : '退出阅读模式（Esc）';
+    const footText = IS_TOUCH_ONLY
+      ? '已过滤图片与媒体内容'
+      : '已过滤图片与媒体内容 · 按 Esc 退出阅读模式';
+    const langOptions = TARGET_LANGS.map(
+      (item) => '<option value="' + item[0] + '">' + item[1] + '</option>'
+    ).join('');
+    // 手机端宽度固定为单栏，不提供宽屏切换
+    const widthBtnHtml = IS_TOUCH_ONLY
+      ? ''
+      : '        <button class="ifr-btn" data-act="width">宽屏</button>';
+
     shadow.innerHTML = [
       '<style>' + READER_CSS + '</style>',
       '<div class="ifr-root" data-theme="light">',
-      '  <div class="ifr-toolbar">',
-      '    <span class="ifr-brand">无图阅读</span>',
-      '    <span class="ifr-spacer"></span>',
-      '    <button class="ifr-btn" data-act="font-dec" title="减小字号">A−</button>',
-      '    <button class="ifr-btn" data-act="font-inc" title="增大字号">A+</button>',
-      '    <span class="ifr-divider"></span>',
-      '    <button class="ifr-btn" data-theme-btn="light">日间</button>',
-      '    <button class="ifr-btn" data-theme-btn="sepia">护眼</button>',
-      '    <button class="ifr-btn" data-theme-btn="dark">夜间</button>',
-      '    <span class="ifr-divider"></span>',
-      '    <button class="ifr-btn" data-act="width">宽屏</button>',
-      '    <button class="ifr-btn" data-act="translate" title="翻译正文">翻译</button>',
-      '    <button class="ifr-btn ifr-close" data-act="close" title="退出阅读模式（Esc）">退出 Esc</button>',
+      '  <div class="ifr-header">',
+      '    <div class="ifr-toolbar">',
+      '      <span class="ifr-brand">无图阅读</span>',
+      '      <span class="ifr-spacer"></span>',
+      '      <button class="ifr-btn ifr-close" data-act="close" title="' + exitTitle + '">' + exitLabel + '</button>',
+      '      <button class="ifr-btn ifr-more" data-act="more" title="更多设置" aria-label="更多设置" aria-expanded="false">▾</button>',
+      '    </div>',
+      '    <div class="ifr-more-panel" hidden>',
+      '      <div class="ifr-row">',
+      '        <button class="ifr-btn" data-act="font-dec" title="减小字号">A−</button>',
+      '        <button class="ifr-btn" data-act="font-inc" title="增大字号">A+</button>',
+      '        <button class="ifr-btn" data-act="font-reset" title="恢复默认字号">A原始</button>',
+      '      </div>',
+      '      <div class="ifr-row">',
+      '        <button class="ifr-btn" data-theme-btn="light">日间</button>',
+      '        <button class="ifr-btn" data-theme-btn="sepia">护眼</button>',
+      '        <button class="ifr-btn" data-theme-btn="dark">夜间</button>',
+      widthBtnHtml,
+      '      </div>',
+      '      <div class="ifr-row">',
+      '        <label class="ifr-field">目标语言<select class="ifr-select" data-setting="targetLang">' + langOptions + '</select></label>',
+      '        <label class="ifr-field">译文颜色<input class="ifr-color" type="color" data-setting="transTextColor" /></label>',
+      '        <label class="ifr-field">译文背景<input class="ifr-color" type="color" data-setting="transBgColor" /></label>',
+      '        <button class="ifr-btn" data-act="translate" title="翻译正文">翻译</button>',
+      '      </div>',
+      '    </div>',
       '  </div>',
       '  <div class="ifr-main">',
       '    <h1 class="ifr-title">' + escapeHtml(article.title || document.title || '未命名页面') + '</h1>',
       '    <div class="ifr-meta"><span>' + metaParts.join('</span><span>') + '</span></div>',
       '    <article class="ifr-content">' + article.html + '</article>',
-      '    <div class="ifr-foot">已过滤图片与媒体内容 · 按 Esc 退出阅读模式</div>',
+      '    <div class="ifr-foot">' + footText + '</div>',
       '  </div>',
       '</div>',
     ].join('');
@@ -1172,6 +1297,14 @@
           applyVisualSettings();
           saveSettings();
           break;
+        case 'font-reset':
+          settings.fontSize = DEFAULT_SETTINGS.fontSize;
+          applyVisualSettings();
+          saveSettings();
+          break;
+        case 'more':
+          toggleMorePanel(actionBtn);
+          break;
         case 'width':
           settings.width = settings.width === 'wide' ? 'normal' : 'wide';
           applyVisualSettings();
@@ -1183,6 +1316,21 @@
         default:
           break;
       }
+    });
+
+    // 展开区里的目标语言与译文颜色
+    shadow.addEventListener('change', (event) => {
+      const field = event.target;
+      if (!(field instanceof Element)) return;
+      const key = field.getAttribute('data-setting');
+      if (!key || !(key in DEFAULT_SETTINGS)) return;
+      const value = field.value;
+      if ((key === 'transTextColor' || key === 'transBgColor') && !COLOR_RE.test(String(value))) {
+        return;
+      }
+      settings[key] = value;
+      applyVisualSettings();
+      saveSettings();
     });
 
     return { host, shadow };

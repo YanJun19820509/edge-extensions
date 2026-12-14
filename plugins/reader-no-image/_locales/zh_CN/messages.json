@@ -1,0 +1,18 @@
+{
+  "extName": {
+    "message": "无图阅读模式",
+    "description": "扩展名称"
+  },
+  "extDescription": {
+    "message": "把当前网页转换为只保留正文的阅读视图，自动过滤图片、视频与杂乱版面",
+    "description": "扩展描述"
+  },
+  "actionTitle": {
+    "message": "无图阅读模式（点击切换）",
+    "description": "工具栏图标的悬停提示"
+  },
+  "commandToggleReader": {
+    "message": "切换无图阅读模式",
+    "description": "快捷键命令描述"
+  }
+}
