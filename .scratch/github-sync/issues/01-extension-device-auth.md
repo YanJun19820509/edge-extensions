@@ -16,4 +16,4 @@
 
 ## Comments
 
-- 正式插件位于 `plugins/github-sync/`：`background.js` 打开授权页，`auth.html`/`auth.js` 负责 UI 与状态，`js/device-flow.js` 负责设备码申请与链式退避轮询。验证 demo `plugins/github-sync-demo/` 保留未动。
+- 正式插件位于 `plugins/github-sync/`：`background.js` 打开授权页，`auth.html`/`auth.js` 负责 UI 与状态，`js/device-flow.js` 负责设备码申请与链式退避轮询。原验证 demo `plugins/github-sync-demo/` 已删除。
