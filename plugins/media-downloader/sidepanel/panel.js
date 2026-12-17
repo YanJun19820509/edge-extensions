@@ -19,6 +19,7 @@ const state = {
   loading: false,
   unsupported: false,
   pickedFor: null,
+  view: localStorage.getItem('md:imageView') === 'thumb' ? 'thumb' : 'detail',
 };
 
 const els = {
@@ -29,6 +30,7 @@ const els = {
   emptyText: document.getElementById('emptyText'),
   selectAll: document.getElementById('selectAll'),
   selCount: document.getElementById('selCount'),
+  viewToggle: document.getElementById('viewToggle'),
   downloadSelected: document.getElementById('downloadSelected'),
   downloadAll: document.getElementById('downloadAll'),
   refreshBtn: document.getElementById('refreshBtn'),
@@ -97,6 +99,11 @@ function iconSvg(kind) {
   }
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
 }
+
+const VIEW_ICON = {
+  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+  list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>',
+};
 
 /* ------------------------------------------------------------------ */
 /* 数据加载                                                           */
@@ -262,6 +269,25 @@ function rowHtml(item) {
   );
 }
 
+function tileHtml(item) {
+  const name = item.title || fileNameOf(item.url) || '未命名资源';
+  const src = item.thumb || item.url;
+  const content = /^https?:/i.test(src)
+    ? '<img class="tile-img" data-kind="image" src="' +
+      escapeHtml(src) +
+      '" referrerpolicy="no-referrer" loading="lazy" alt="">'
+    : iconSvg('image');
+  return (
+    '<div class="tile" data-url="' +
+    escapeHtml(item.url) +
+    '" title="' +
+    escapeHtml(name) +
+    '">' +
+    content +
+    '</div>'
+  );
+}
+
 function jobHtml(job) {
   const name = job.title || fileNameOf(job.url) || 'HLS 视频';
   const percent = job.total ? Math.min(100, Math.round((job.done / job.total) * 100)) : 0;
@@ -316,8 +342,13 @@ function render() {
   });
 
   const listItems = state.items.filter((item) => item.kind === state.tab);
+  const grid = state.tab === 'image' && state.view === 'thumb';
+  els.viewToggle.hidden = state.tab !== 'image';
+  els.viewToggle.innerHTML = state.view === 'thumb' ? VIEW_ICON.list : VIEW_ICON.grid;
+  els.viewToggle.title = state.view === 'thumb' ? '切换为详细列表' : '切换为缩略图';
+  els.list.classList.toggle('is-grid', grid);
   const scrollTop = els.list.scrollTop;
-  els.list.innerHTML = listItems.map(rowHtml).join('');
+  els.list.innerHTML = listItems.map(grid ? tileHtml : rowHtml).join('');
   els.list.scrollTop = scrollTop;
   els.list.hidden = listItems.length === 0;
   els.empty.hidden = listItems.length > 0;
@@ -328,9 +359,9 @@ function render() {
       : '当前分类还没有发现资源';
   }
 
-  els.list.querySelectorAll('img.thumb-img').forEach((img) => {
+  els.list.querySelectorAll('img.thumb-img, img.tile-img').forEach((img) => {
     img.addEventListener('error', () => {
-      const box = img.closest('.thumb');
+      const box = img.closest('.thumb, .tile');
       if (box) box.innerHTML = iconSvg(img.dataset.kind || 'image');
     });
   });
@@ -437,7 +468,7 @@ els.list.addEventListener('click', (event) => {
     downloadOne(downloadButton);
     return;
   }
-  const row = target.closest('.row');
+  const row = target.closest('.row, .tile');
   if (row && !target.closest('input') && !target.closest('label') && row.dataset.url) {
     openPreview(row.dataset.url);
   }
@@ -458,6 +489,12 @@ els.selectAll.addEventListener('change', () => {
     if (els.selectAll.checked) state.selected.add(item.url);
     else state.selected.delete(item.url);
   }
+  render();
+});
+
+els.viewToggle.addEventListener('click', () => {
+  state.view = state.view === 'thumb' ? 'detail' : 'thumb';
+  localStorage.setItem('md:imageView', state.view);
   render();
 });
 

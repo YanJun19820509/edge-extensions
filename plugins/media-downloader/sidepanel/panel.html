@@ -32,9 +32,18 @@
     </header>
 
     <nav class="tabs" id="tabs">
-      <button class="tab is-on" data-tab="video">视频<span data-count="video"></span></button>
-      <button class="tab" data-tab="audio">音频<span data-count="audio"></span></button>
-      <button class="tab" data-tab="image">图片<span data-count="image"></span></button>
+      <button class="tab is-on" data-tab="video" title="视频">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 9l5 3-5 3V9z" fill="currentColor" stroke="none"/></svg>
+        <span data-count="video"></span>
+      </button>
+      <button class="tab" data-tab="audio" title="音频">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg>
+        <span data-count="audio"></span>
+      </button>
+      <button class="tab" data-tab="image" title="图片">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+        <span data-count="image"></span>
+      </button>
     </nav>
 
     <div class="toolbar">
@@ -44,6 +53,7 @@
       </label>
       <span class="selected" id="selCount">已选 0</span>
       <span class="grow"></span>
+      <button id="viewToggle" class="btn ghost view-toggle" hidden title="切换显示方式"></button>
       <button id="downloadSelected" class="btn ghost" disabled>下载选中</button>
       <button id="downloadAll" class="btn primary">全部下载</button>
     </div>

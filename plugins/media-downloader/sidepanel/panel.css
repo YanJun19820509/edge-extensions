@@ -177,12 +177,25 @@ body {
   padding: 7px 4px;
   border-radius: 9px;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
 }
 
-.tab span {
-  margin-left: 4px;
+.tab svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.tab [data-count] {
   font-weight: 500;
   opacity: 0.75;
+}
+
+.tab [data-count]:empty {
+  display: none;
 }
 
 .tab.is-on {
@@ -256,6 +269,19 @@ body {
   cursor: default;
 }
 
+.view-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 9px;
+}
+
+.view-toggle svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
 /* HLS 进度 */
 .jobs {
   padding: 10px 12px;
@@ -322,6 +348,50 @@ body {
   flex: 1;
   overflow-y: auto;
   padding: 8px 10px;
+}
+
+.list.is-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 176px);
+  grid-auto-rows: 176px;
+  gap: 8px;
+  align-content: start;
+  justify-content: start;
+}
+
+.tile {
+  position: relative;
+  width: 176px;
+  height: 176px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--brand-soft);
+  color: var(--brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tile:hover {
+  border-color: var(--brand-border);
+  box-shadow: 0 4px 14px var(--card-shadow);
+}
+
+.tile svg {
+  width: 24px;
+  height: 24px;
+}
+
+.tile img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .row {
@@ -591,11 +661,20 @@ body {
     background: var(--brand-soft);
   }
 
+  .view-toggle {
+    padding: 9px 11px;
+  }
+
   .row {
     padding: 10px 8px;
   }
 
   .row:hover {
+    border-color: var(--line);
+    box-shadow: none;
+  }
+
+  .tile:hover {
     border-color: var(--line);
     box-shadow: none;
   }

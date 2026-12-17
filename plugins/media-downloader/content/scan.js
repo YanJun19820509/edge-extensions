@@ -445,6 +445,12 @@
       onError: (item) => {
         chrome.runtime.sendMessage({ type: 'md:markBad', url: item.url, kind: 'preview' }).catch(() => {});
       },
+      onDownload: async (item) => {
+        const response = await chrome.runtime.sendMessage({ type: 'md:download', item });
+        if (!response || !response.ok) throw new Error((response && response.error) || '下载失败');
+        if (overlayOpen) setOverlayStatus('已开始下载：' + (item.title || fileNameOf(item.url) || '媒体文件'));
+        return response;
+      },
     });
 
     overlayShadow.addEventListener('click', (event) => {

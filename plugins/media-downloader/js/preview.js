@@ -45,7 +45,10 @@
     .mdp-btn {
       border: 1px solid rgba(148, 163, 184, .3); background: rgba(148, 163, 184, .12);
       color: #e2e8f0; font-size: 12px; font-weight: 600; padding: 5px 9px; border-radius: 8px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
     }
+    .mdp-btn svg { width: 14px; height: 14px; display: block; }
+    .mdp-btn[disabled] { opacity: .6; cursor: default; }
     .mdp-btn:hover { background: rgba(148, 163, 184, .24); }
     .mdp-btn.mdp-close { background: #2563eb; border-color: #2563eb; }
     .mdp-btn.mdp-close:hover { background: #1d4ed8; }
@@ -81,6 +84,7 @@
       }
       .mdp-tools { gap: 4px; }
       .mdp-btn { padding: 8px 10px; font-size: 12.5px; }
+      .mdp-btn svg { width: 16px; height: 16px; }
       .mdp-btn:hover { background: rgba(148, 163, 184, .12); }
       .mdp-btn.mdp-close:hover { background: #2563eb; }
       .mdp-body { overscroll-behavior: contain; }
@@ -102,6 +106,16 @@
   const AUDIO_ICON =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
     '<path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg>';
+  const FIT_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/>' +
+    '<path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
+  const DOWNLOAD_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>';
+  const CLOSE_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">' +
+    '<path d="M6 6l12 12M18 6L6 18"/></svg>';
 
   function hostOf(url) {
     try {
@@ -139,6 +153,7 @@
     const container = options.container || document.body;
     const canPreviewBlob = options.canPreviewBlob !== false;
     const onError = typeof options.onError === 'function' ? options.onError : null;
+    const onDownload = typeof options.onDownload === 'function' ? options.onDownload : null;
 
     function reportError(item) {
       if (!onError || !item) return;
@@ -168,9 +183,10 @@
       '      <button class="mdp-btn" data-mdp="zoom-out" title="缩小" hidden>−</button>' +
       '      <span class="mdp-zoom" data-mdp="zoom" hidden>100%</span>' +
       '      <button class="mdp-btn" data-mdp="zoom-in" title="放大" hidden>＋</button>' +
-      '      <button class="mdp-btn" data-mdp="zoom-reset" title="适应窗口" hidden>适应</button>' +
+      '      <button class="mdp-btn" data-mdp="zoom-reset" title="适应窗口" hidden>' + FIT_ICON + '</button>' +
       '      <button class="mdp-btn" data-mdp="rotate" title="横屏播放" hidden>横屏</button>' +
-      '      <button class="mdp-btn mdp-close" data-mdp="close" title="关闭（Esc）">关闭</button>' +
+      '      <button class="mdp-btn mdp-download" data-mdp="download" title="下载" hidden>' + DOWNLOAD_ICON + '</button>' +
+      '      <button class="mdp-btn mdp-close" data-mdp="close" title="关闭（Esc）">' + CLOSE_ICON + '</button>' +
       '    </div>' +
       '  </div>' +
       '  <div class="mdp-body" data-mdp="body"></div>' +
@@ -185,6 +201,9 @@
     const zoomEl = root.querySelector('[data-mdp="zoom"]');
     const zoomButtons = [...root.querySelectorAll('[data-mdp="zoom-out"], [data-mdp="zoom-in"], [data-mdp="zoom-reset"]')];
     const rotateBtn = root.querySelector('[data-mdp="rotate"]');
+    const downloadBtn = root.querySelector('[data-mdp="download"]');
+    let currentItem = null;
+    let downloadTimer = null;
 
     let imageEl = null;
     let mediaEl = null;
@@ -427,11 +446,46 @@
       playWithHint(audio);
     }
 
+    async function downloadCurrent() {
+      if (!onDownload || !currentItem || downloadBtn.disabled) return;
+      const item = currentItem;
+      if (downloadTimer) {
+        clearTimeout(downloadTimer);
+        downloadTimer = null;
+      }
+      downloadBtn.disabled = true;
+      downloadBtn.title = '准备中';
+      try {
+        const response = await onDownload(item);
+        if (currentItem !== item) return;
+        const name = item.title || fileNameOf(item.url) || '媒体文件';
+        footEl.textContent = '已开始下载：' + name;
+        downloadTimer = setTimeout(() => {
+          downloadTimer = null;
+          downloadBtn.disabled = false;
+          downloadBtn.title = '下载';
+        }, 1600);
+      } catch (err) {
+        if (currentItem !== item) return;
+        downloadBtn.disabled = false;
+        downloadBtn.title = '下载';
+        footEl.textContent = '下载失败：' + ((err && err.message) || err);
+      }
+    }
+
     function open(item) {
       if (!item || !item.url) return;
       clearMedia();
       setRotated(false);
       rotateBtn.hidden = true;
+      if (downloadTimer) {
+        clearTimeout(downloadTimer);
+        downloadTimer = null;
+      }
+      downloadBtn.disabled = false;
+      downloadBtn.title = '下载';
+      downloadBtn.hidden = !onDownload;
+      currentItem = item;
 
       const name = item.title || fileNameOf(item.url) || '媒体预览';
       titleEl.textContent = name;
@@ -447,7 +501,7 @@
       root.hidden = false;
 
       if (item.hls) {
-        showMessage('HLS 分片流暂不支持在线预览。请点击列表中的「下载」，合并完成后再播放。');
+        showMessage('HLS 分片流暂不支持在线预览。请点击「下载」，合并完成后再播放。');
         return;
       }
 
@@ -465,6 +519,12 @@
       clearMedia();
       setRotated(false);
       rotateBtn.hidden = true;
+      currentItem = null;
+      if (downloadTimer) {
+        clearTimeout(downloadTimer);
+        downloadTimer = null;
+      }
+      downloadBtn.hidden = true;
       root.hidden = true;
       titleEl.textContent = '预览';
       subEl.textContent = '';
@@ -479,6 +539,7 @@
       else if (action === 'zoom-out') zoomBy(0.8);
       else if (action === 'zoom-reset') resetZoom();
       else if (action === 'rotate') setRotated(!root.classList.contains('is-rotated'));
+      else if (action === 'download') downloadCurrent();
       else if (action === 'body') {
         // 点击空白区域不做处理，避免误关
       }
