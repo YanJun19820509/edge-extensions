@@ -18,6 +18,9 @@
   document.querySelectorAll('#ifr-reader-host').forEach((el) => el.remove());
 
   const HOST_ID = 'ifr-reader-host';
+  const PROGRESS_HOST_ID = 'ifr-progress-host';
+  /** 处理中界面至少显示 1 秒，避免正文提取很快时遮罩一闪而过 */
+  const MIN_PROGRESS_MS = 1000;
   const DEFAULT_SETTINGS = {
     fontSize: 18,
     theme: 'light',
@@ -138,6 +141,7 @@
   let lastToggleAt = 0;
   let hostEl = null;
   let shadowRoot = null;
+  let progressEl = null;
   let keyHandler = null;
   let savedBodyOverflow = '';
   let savedHtmlOverflow = '';
@@ -1201,6 +1205,42 @@
     btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
   }
 
+  /**
+   * 处理中界面：全屏半透遮罩 + 等待条。
+   * 正文提取需要一小段时间，期间用遮罩给出「正在处理」的反馈并挡住页面交互。
+   */
+  function showProgress() {
+    if (progressEl) return;
+
+    const host = document.createElement('div');
+    host.id = PROGRESS_HOST_ID;
+    host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;';
+    host.setAttribute('data-ifr', 'progress');
+
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.innerHTML = [
+      '<style>',
+      ':host{all:initial;}',
+      '.ifr-mask{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(17,20,26,.62);}',
+      '.ifr-wait{display:block;width:120px;max-width:60vw;height:auto;}',
+      '.ifr-tip{font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:rgba(255,255,255,.86);letter-spacing:.02em;}',
+      '</style>',
+      '<div class="ifr-mask" role="status" aria-live="polite">',
+      '  <img class="ifr-wait" src="' + chrome.runtime.getURL('assets/loading-dots.gif') + '" width="120" height="48" alt="" />',
+      '  <div class="ifr-tip">正在生成无图阅读视图…</div>',
+      '</div>',
+    ].join('');
+
+    progressEl = host;
+    document.documentElement.appendChild(host);
+  }
+
+  function hideProgress() {
+    if (!progressEl) return;
+    if (progressEl.parentNode) progressEl.parentNode.removeChild(progressEl);
+    progressEl = null;
+  }
+
   function buildHost(article) {
     const host = document.createElement('div');
     host.id = HOST_ID;
@@ -1339,6 +1379,8 @@
   async function openReader() {
     if (active || opening) return active;
     opening = true;
+    const startedAt = Date.now();
+    showProgress();
 
     try {
       let article;
@@ -1350,6 +1392,10 @@
       }
 
       if (active) return true;
+
+      // 处理中界面至少停留 MIN_PROGRESS_MS，避免一闪而过反而更突兀
+      const remaining = MIN_PROGRESS_MS - (Date.now() - startedAt);
+      if (remaining > 0) await sleep(remaining);
 
       currentArticleHtml = article.html || '';
       currentArticleTitle = article.title || document.title || '未命名页面';
@@ -1363,6 +1409,8 @@
       document.documentElement.style.overflow = 'hidden';
 
       document.documentElement.appendChild(hostEl);
+      // 阅读视图已就绪，收起处理中界面
+      hideProgress();
 
       keyHandler = (event) => {
         if (event.key === 'Escape') {
@@ -1385,6 +1433,7 @@
       active = true;
       return true;
     } finally {
+      hideProgress();
       opening = false;
     }
   }

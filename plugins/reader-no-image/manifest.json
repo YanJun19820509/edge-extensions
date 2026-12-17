@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "default_locale": "zh_CN",
   "name": "__MSG_extName__",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "description": "__MSG_extDescription__",
   "minimum_chrome_version": "102",
   "icons": {
@@ -29,6 +29,12 @@
       "matches": ["http://*/*", "https://*/*", "file:///*"],
       "js": ["content/reader.js"],
       "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["assets/loading-dots.gif"],
+      "matches": ["http://*/*", "https://*/*", "file:///*"]
     }
   ],
   "commands": {
