@@ -28,35 +28,149 @@
     targetLang: 'zh',
     transTextColor: '#1b1b1f',
     transBgColor: '#fff3c0',
+    speechVoice: '',
+    showBlockPlay: true,
   };
 
+  /** 读取扩展界面文案，语言跟随浏览器界面语言；缺失时回退为 key */
+  function t(key, substitutions) {
+    try {
+      if (chrome.i18n && typeof chrome.i18n.getMessage === 'function') {
+        const message = chrome.i18n.getMessage(key, substitutions);
+        if (message) return message;
+      }
+    } catch (err) {
+      /* 扩展上下文失效时忽略 */
+    }
+    return key;
+  }
+
   const THEMES = ['light', 'sepia', 'dark'];
-  const THEME_LABELS = { light: '日间', sepia: '护眼', dark: '夜间' };
+  const THEME_LABELS = { light: t('themeLight'), sepia: t('themeSepia'), dark: t('themeDark') };
   const FONT_MIN = 14;
   const FONT_MAX = 30;
   const WIDTH_MAP = { normal: '720px', wide: '960px' };
+  const SPEECH_LANG_MAP = {
+    zh: 'zh-CN',
+    en: 'en-US',
+    ja: 'ja-JP',
+    ko: 'ko-KR',
+    fr: 'fr-FR',
+    de: 'de-DE',
+    es: 'es-ES',
+    ru: 'ru-RU',
+    pt: 'pt-PT',
+    it: 'it-IT',
+    ar: 'ar-SA',
+    hi: 'hi-IN',
+    th: 'th-TH',
+    vi: 'vi-VN',
+    id: 'id-ID',
+    tr: 'tr-TR',
+    nl: 'nl-NL',
+    pl: 'pl-PL',
+    uk: 'uk-UA',
+  };
+  // 朗读图标：扬声器 + 声波
+  const SPEAK_ICON =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M11 5 6 9H2v6h4l5 4V5z"/>' +
+    '<path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>' +
+    '<path d="M18.36 5.64a9 9 0 0 1 0 12.73"/>' +
+    '</svg>';
+  // 段落朗读按钮图标：喇叭 + 声波
+  const PLAY_ICON =
+    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M11 5 6 9H2v6h4l5 4V5z"/>' +
+    '<path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>' +
+    '</svg>';
 
-  // 顶部「▾」展开区可选的目标语言
+  // 阅读视图按钮图标（统一 16px 线性图标，文本信息放在 title / aria-label 中）
+  const ICON_CLOSE =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M6 6l12 12M18 6l-12 12"/>' +
+    '</svg>';
+  const ICON_MORE =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M6 9l6 6 6-6"/>' +
+    '</svg>';
+  const ICON_FONT_DEC =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M3 19 8 5l5 14"/><path d="M5 14h6"/><path d="M15 9h6"/>' +
+    '</svg>';
+  const ICON_FONT_INC =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M3 19 8 5l5 14"/><path d="M5 14h6"/><path d="M15 9h6"/><path d="M18 6v6"/>' +
+    '</svg>';
+  const ICON_FONT_RESET =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M3 19 8 5l5 14"/><path d="M5 14h6"/><path d="M20 12a4 4 0 1 0-1.17 2.83"/><path d="M20 8v4h-4"/>' +
+    '</svg>';
+  const ICON_THEME_LIGHT =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>' +
+    '</svg>';
+  const ICON_THEME_SEPIA =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>' +
+    '</svg>';
+  const ICON_THEME_DARK =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>' +
+    '</svg>';
+  const THEME_ICONS = { light: ICON_THEME_LIGHT, sepia: ICON_THEME_SEPIA, dark: ICON_THEME_DARK };
+  const ICON_WIDTH =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M3 12h18M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>' +
+    '</svg>';
+  const ICON_TRANSLATE =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>' +
+    '</svg>';
+  const ICON_SHOW_ORIGINAL =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>' +
+    '</svg>';
+  const ICON_SPINNER =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M12 3a9 9 0 1 0 9 9"/>' +
+    '</svg>';
+  const ICON_DOWNLOAD =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M12 4v10M8 10l4 4 4-4M5 20h14"/>' +
+    '</svg>';
+  const ICON_WARNING =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/>' +
+    '</svg>';
+  const ICON_BLOCK_PLAY =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="9"/>' +
+    '<path d="M10.5 8.5 7.5 11H5.5v2h2l3 2.5z" fill="currentColor" stroke="none"/>' +
+    '<path d="M13.5 10a3 3 0 0 1 0 4"/>' +
+    '</svg>';
+
+  // 顶部「▾」展开区可选的目标语言：[语言代码, 文案 key]
   const TARGET_LANGS = [
-    ['zh', '简体中文'],
-    ['en', '英语'],
-    ['ja', '日语'],
-    ['ko', '韩语'],
-    ['fr', '法语'],
-    ['de', '德语'],
-    ['es', '西班牙语'],
-    ['ru', '俄语'],
-    ['pt', '葡萄牙语'],
-    ['it', '意大利语'],
-    ['ar', '阿拉伯语'],
-    ['hi', '印地语'],
-    ['th', '泰语'],
-    ['vi', '越南语'],
-    ['id', '印尼语'],
-    ['tr', '土耳其语'],
-    ['nl', '荷兰语'],
-    ['pl', '波兰语'],
-    ['uk', '乌克兰语'],
+    ['zh', 'langZh'],
+    ['en', 'langEn'],
+    ['ja', 'langJa'],
+    ['ko', 'langKo'],
+    ['fr', 'langFr'],
+    ['de', 'langDe'],
+    ['es', 'langEs'],
+    ['ru', 'langRu'],
+    ['pt', 'langPt'],
+    ['it', 'langIt'],
+    ['ar', 'langAr'],
+    ['hi', 'langHi'],
+    ['th', 'langTh'],
+    ['vi', 'langVi'],
+    ['id', 'langId'],
+    ['tr', 'langTr'],
+    ['nl', 'langNl'],
+    ['pl', 'langPl'],
+    ['uk', 'langUk'],
   ];
 
   // 手机版 Edge 没有 Esc 键，退出相关文案不再提示 Esc
@@ -154,6 +268,12 @@
   let translator = null;
   let translatedTargetLang = '';
   const translationCache = new Map();
+
+  let speechActive = false;
+  let speechSession = 0;
+  let speechBlockIndex = -1;
+  let cachedSelectionText = '';
+  let keepSelectionCacheUntil = 0;
 
   try {
     chrome.storage.sync.get(DEFAULT_SETTINGS, (stored) => {
@@ -632,6 +752,12 @@
     .ifr-btn.is-on { background: var(--ifr-accent); border-color: var(--ifr-accent); color: #fff; }
     .ifr-close { font-weight: 600; }
     .ifr-more { min-width: 34px; text-align: center; font-weight: 600; }
+    .ifr-icon { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; padding: 6px 8px; }
+    .ifr-icon svg { display: block; }
+    .ifr-more svg { transition: transform .15s; }
+    .ifr-more.is-expanded svg { transform: rotate(180deg); }
+    .ifr-spin { animation: ifr-spin 1s linear infinite; }
+    @keyframes ifr-spin { to { transform: rotate(360deg); } }
     .ifr-field {
       display: inline-flex; align-items: center; gap: 6px;
       color: var(--ifr-muted); font-size: 12px;
@@ -661,6 +787,8 @@
     .ifr-content img, .ifr-content picture, .ifr-content svg, .ifr-content video,
     .ifr-content audio, .ifr-content canvas, .ifr-content iframe,
     .ifr-content object, .ifr-content embed { display: none !important; }
+    /* 段落朗读按钮里的喇叭图标需要显示，覆盖上面的媒体隐藏规则 */
+    .ifr-content .ifr-block-play svg { display: block !important; }
 
     .ifr-content p { margin: 0 0 1.1em; }
     .ifr-content h1, .ifr-content h2, .ifr-content h3,
@@ -687,6 +815,17 @@
     .ifr-content hr { border: 0; border-top: 1px solid var(--ifr-line); margin: 2em 0; }
     .ifr-content figure { margin: 1.2em 0; }
     .ifr-content figcaption { font-size: .85em; color: var(--ifr-muted); }
+    .ifr-block-play {
+      appearance: none; float: left; display: inline-flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px; margin: 0.32em 8px 0 0; padding: 0;
+      border: 1px solid var(--ifr-line); border-radius: 50%; background: transparent; color: var(--ifr-muted);
+      cursor: pointer; -webkit-tap-highlight-color: transparent;
+      transition: color .15s, border-color .15s, background-color .15s;
+    }
+    .ifr-block-play:hover { border-color: var(--ifr-accent); color: var(--ifr-accent); }
+    .ifr-block-play.is-on { background: var(--ifr-accent); border-color: var(--ifr-accent); color: #fff; }
+    .ifr-block-play svg { display: block; }
+    .ifr-content [data-ifr-block]::after { content: ""; display: block; clear: both; }
     .ifr-trans {
       display: block;
       width: fit-content;
@@ -709,7 +848,8 @@
       .ifr-more-panel { padding: 10px 10px 12px; gap: 8px; }
       .ifr-row { gap: 6px; }
       .ifr-btn { min-height: 40px; padding: 8px 12px; font-size: 13px; }
-      .ifr-more { min-width: 44px; }
+      .ifr-icon { min-width: 44px; }
+      .ifr-block-play { width: 28px; height: 28px; margin: 0.08em 8px 0 0; }
       .ifr-select { padding: 8px; font-size: 13px; }
       .ifr-color { width: 44px; height: 34px; }
       .ifr-main { padding: 24px 16px 80px; }
@@ -741,7 +881,11 @@
     });
 
     const widthBtn = shadowRoot.querySelector('[data-act="width"]');
-    if (widthBtn) widthBtn.textContent = settings.width === 'wide' ? '标准宽' : '宽屏';
+    if (widthBtn) {
+      const label = settings.width === 'wide' ? t('widthNormal') : t('widthWide');
+      widthBtn.title = label;
+      widthBtn.setAttribute('aria-label', label);
+    }
 
     const langSelect = shadowRoot.querySelector('[data-setting="targetLang"]');
     if (langSelect) langSelect.value = normalizeLang(settings.targetLang) || 'zh';
@@ -755,6 +899,19 @@
     if (bgColorInput) {
       bgColorInput.value = safeColor(settings.transBgColor, DEFAULT_SETTINGS.transBgColor);
     }
+
+    const blockPlayBtn = shadowRoot.querySelector('[data-act="toggle-block-play"]');
+    if (blockPlayBtn) {
+      const on = !!settings.showBlockPlay;
+      const label = on ? t('hideBlockPlay') : t('showBlockPlay');
+      blockPlayBtn.classList.toggle('is-on', on);
+      blockPlayBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      blockPlayBtn.title = label;
+      blockPlayBtn.setAttribute('aria-label', label);
+    }
+
+    populateVoiceOptions();
+    applyBlockPlaySetting();
   }
 
   function saveSettings() {
@@ -766,6 +923,8 @@
         targetLang: settings.targetLang,
         transTextColor: settings.transTextColor,
         transBgColor: settings.transBgColor,
+        speechVoice: settings.speechVoice,
+        showBlockPlay: settings.showBlockPlay,
       });
     } catch (err) {
       /* 忽略 */
@@ -835,9 +994,17 @@
   function setTransButton(text, options) {
     const btn = transButton();
     if (!btn) return;
-    btn.textContent = text;
-    btn.classList.toggle('is-on', !!(options && options.on));
-    if (options && options.title) btn.title = options.title;
+    const opts = options || {};
+    const on = !!opts.on;
+    const title = opts.title || text;
+    btn.innerHTML = opts.icon || ICON_TRANSLATE;
+    btn.classList.toggle('is-on', on);
+    btn.title = title;
+    btn.setAttribute('aria-label', title);
+    if (opts.spin) {
+      const icon = btn.querySelector('svg');
+      if (icon) icon.classList.add('ifr-spin');
+    }
   }
 
   function destroySession(session) {
@@ -1021,7 +1188,7 @@
     if (translationBusy || !shadowRoot || !currentArticleHtml) return;
 
     if (typeof Translator === 'undefined') {
-      setTransButton('浏览器不支持');
+      setTransButton(t('transUnsupported'), { icon: ICON_WARNING });
       return;
     }
 
@@ -1033,7 +1200,7 @@
     if (contentEl) blocks.push(...collectTranslationBlocks(contentEl));
     if (titleEl) blocks.push(...collectTranslationBlocks(titleEl));
     if (!blocks.length) {
-      setTransButton('无可翻译内容');
+      setTransButton(t('transNothing'), { icon: ICON_WARNING });
       return;
     }
 
@@ -1044,7 +1211,7 @@
     try {
       const sourceLang = detectSourceLanguage(blocks[0].text.slice(0, 500));
       if (!sourceLang || sourceLang === targetLang) {
-        setTransButton('已是目标语言');
+        setTransButton(t('transSameLang'), { icon: ICON_WARNING });
         return;
       }
 
@@ -1058,7 +1225,7 @@
             monitor.addEventListener('downloadprogress', (event) => {
               if (job !== translationJob) return;
               const percent = Math.max(0, Math.min(100, Math.round((event.loaded || 0) * 100)));
-              setTransButton('下载模型 ' + percent + '%');
+              setTransButton(t('transDownloading', [String(percent)]), { icon: ICON_SPINNER, spin: true });
             });
           },
         });
@@ -1072,11 +1239,11 @@
       }
       if (!session) {
         if (createError && createError.name === 'NotAllowedError') {
-          setTransButton('点击下载模型');
+          setTransButton(t('transDownloadClick'), { icon: ICON_DOWNLOAD });
         } else if (createError && createError.name === 'NotSupportedError') {
-          setTransButton('不支持该语言对');
+          setTransButton(t('transUnsupportedPair'), { icon: ICON_WARNING });
         } else {
-          setTransButton('模型加载失败');
+          setTransButton(t('transModelFailed'), { icon: ICON_WARNING });
         }
         return;
       }
@@ -1116,7 +1283,7 @@
 
       if (!plans.length) {
         destroyTranslator();
-        setTransButton('无可翻译内容');
+        setTransButton(t('transNothing'), { icon: ICON_WARNING });
         return;
       }
 
@@ -1124,7 +1291,9 @@
       let done = 0;
       let failed = 0;
 
-      if (tasks.length) setTransButton('翻译中 0/' + tasks.length);
+      if (tasks.length) {
+        setTransButton(t('transProgress', ['0', String(tasks.length)]), { icon: ICON_SPINNER, spin: true });
+      }
 
       await mapLimit(tasks, TRANS_CONCURRENCY, async (task) => {
         try {
@@ -1136,7 +1305,7 @@
         } finally {
           done += 1;
           if (job === translationJob && tasks.length) {
-            setTransButton('翻译中 ' + done + '/' + tasks.length);
+            setTransButton(t('transProgress', [String(done), String(tasks.length)]), { icon: ICON_SPINNER, spin: true });
           }
         }
       });
@@ -1145,7 +1314,7 @@
 
       if (tasks.length && failed === tasks.length) {
         destroyTranslator();
-        setTransButton('翻译失败');
+        setTransButton(t('transFailed'), { icon: ICON_WARNING });
         return;
       }
 
@@ -1163,19 +1332,29 @@
 
       translationActive = true;
       translatedTargetLang = targetLang;
-      setTransButton('显示原文', { on: true, title: '点击还原原文' });
+      setTransButton(t('transShowOriginal'), {
+        on: true,
+        title: t('transRestoreTitle'),
+        icon: ICON_SHOW_ORIGINAL,
+      });
     } finally {
       translationBusy = false;
     }
   }
 
   function restoreOriginalContent() {
+    stopSpeaking();
     stopTranslation();
+    cachedSelectionText = '';
+    keepSelectionCacheUntil = 0;
     const contentEl = shadowRoot ? shadowRoot.querySelector('.ifr-content') : null;
-    if (contentEl && currentArticleHtml) contentEl.innerHTML = currentArticleHtml;
+    if (contentEl && currentArticleHtml) {
+      contentEl.innerHTML = currentArticleHtml;
+      applyBlockPlaySetting();
+    }
     const titleEl = shadowRoot ? shadowRoot.querySelector('.ifr-title') : null;
     if (titleEl && currentArticleTitle) titleEl.textContent = currentArticleTitle;
-    setTransButton('翻译', { title: '翻译正文' });
+    setTransButton(t('transAction'), { title: t('translateTitle'), icon: ICON_TRANSLATE });
   }
 
   function toggleTranslation() {
@@ -1183,10 +1362,442 @@
       restoreOriginalContent();
       return;
     }
+    stopSpeaking();
     startTranslation().catch(() => {
       translationBusy = false;
-      setTransButton('翻译失败');
+      setTransButton(t('transFailed'), { icon: ICON_WARNING });
     });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 朗读                                                               */
+  /* ------------------------------------------------------------------ */
+
+  function speechSupported() {
+    return typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined';
+  }
+
+  function speakButton() {
+    return shadowRoot ? shadowRoot.querySelector('[data-act="speak"]') : null;
+  }
+
+  /** 读取阅读视图内的选中文字；未选中或选区不在阅读视图内时返回空串 */
+  function readerSelection() {
+    if (!shadowRoot) return '';
+    const candidates = [];
+    try {
+      if (typeof shadowRoot.getSelection === 'function') candidates.push(shadowRoot.getSelection());
+    } catch (err) {
+      /* 忽略 */
+    }
+    try {
+      candidates.push(window.getSelection());
+    } catch (err) {
+      /* 忽略 */
+    }
+    for (const selection of candidates) {
+      if (!selection || !selection.rangeCount) continue;
+      const inReader = (node) => {
+        if (!node) return false;
+        if (shadowRoot.contains(node)) return true;
+        return !!hostEl && node === hostEl;
+      };
+      if (!inReader(selection.anchorNode) && !inReader(selection.focusNode)) continue;
+      const text = String(selection.toString() || '').replace(/\u00a0/g, ' ').trim();
+      if (text) return text;
+    }
+    return '';
+  }
+
+  /** 优先取当前选区，其次取点击朗读按钮前缓存的选区 */
+  function selectedReadableText() {
+    return readerSelection() || cachedSelectionText;
+  }
+
+  function refreshSpeakButtonTitle() {
+    if (speechActive) return;
+    const btn = speakButton();
+    if (!btn) return;
+    const title = selectedReadableText() ? t('speakSelectedTitle') : t('speakTitle');
+    btn.title = title;
+    btn.setAttribute('aria-label', title);
+  }
+
+  function handleSelectionChange() {
+    if (!shadowRoot) return;
+    const text = readerSelection();
+    if (text) cachedSelectionText = text;
+    else if (Date.now() > keepSelectionCacheUntil) cachedSelectionText = '';
+    refreshSpeakButtonTitle();
+  }
+
+  function setSpeakButton(on, title) {
+    const btn = speakButton();
+    if (!btn) return;
+    btn.classList.toggle('is-on', !!on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (title) {
+      btn.title = title;
+      btn.setAttribute('aria-label', title);
+    }
+  }
+
+  const SPEAK_SKIP_TAGS = new Set(['BUTTON', 'SCRIPT', 'STYLE', 'NOSCRIPT', 'SVG', 'TEMPLATE']);
+  const SPEECH_BLOCK_TAGS = /^(P|DIV|SECTION|ARTICLE|LI|UL|OL|H1|H2|H3|H4|H5|H6|BLOCKQUOTE|PRE|TABLE|TR|TD|TH|FIGCAPTION|DT|DD)$/;
+
+  /**
+   * 按块级元素切分正文，每个段落一条待朗读文本：
+   * 粒度缩小到单段，避免单次朗读过长被浏览器截断。
+   * 翻译生效时优先取该段译文；el 用于朗读时高亮段落按钮与滚动定位。
+   */
+  function collectSpeechBlocks() {
+    const contentEl = shadowRoot ? shadowRoot.querySelector('.ifr-content') : null;
+    if (!contentEl) return [];
+    const items = [];
+    const walk = (block) => {
+      let buffer = '';
+      const flush = () => {
+        const text = buffer.replace(/\s+/g, ' ').trim();
+        if (text) items.push({ el: block, text });
+        buffer = '';
+      };
+      for (const child of block.childNodes) {
+        if (child.nodeType === 3) {
+          buffer += child.nodeValue || '';
+          continue;
+        }
+        if (child.nodeType !== 1) continue;
+        if (SPEAK_SKIP_TAGS.has(child.tagName)) continue;
+        if (child.classList && child.classList.contains('ifr-block-play')) continue;
+        if (SPEECH_BLOCK_TAGS.test(child.tagName)) {
+          flush();
+          walk(child);
+          continue;
+        }
+        buffer += child.textContent || '';
+      }
+      flush();
+    };
+    walk(contentEl);
+    if (!translationActive) return items;
+
+    const ownerOf = (node) => {
+      let cur = node.parentElement;
+      while (cur && cur !== contentEl) {
+        if (SPEECH_BLOCK_TAGS.test(cur.tagName)) return cur;
+        cur = cur.parentElement;
+      }
+      return contentEl;
+    };
+    return items.map((item) => {
+      const translated = Array.from(item.el.querySelectorAll('.ifr-trans'))
+        .filter((span) => ownerOf(span) === item.el)
+        .map((span) => textOf(span))
+        .filter(Boolean)
+        .join(' ');
+      return translated ? { el: item.el, text: translated } : item;
+    });
+  }
+
+  /** 组装朗读队列：段落按钮从该段读到文末；有选中只读所选；否则读标题与正文 */
+  function buildSpeechQueue(startBlockIndex) {
+    const queue = [];
+    if (!shadowRoot) return queue;
+
+    if (typeof startBlockIndex === 'number' && startBlockIndex >= 0) {
+      const startEl = shadowRoot.querySelector('[data-ifr-block="' + startBlockIndex + '"]');
+      if (!startEl) return queue;
+      let started = false;
+      for (const item of collectSpeechBlocks()) {
+        if (!started && (item.el === startEl || startEl.contains(item.el))) started = true;
+        if (started) queue.push(item);
+      }
+      return queue;
+    }
+
+    const selected = selectedReadableText();
+    if (selected) {
+      String(selected)
+        .split(/\n+/)
+        .map((text) => text.replace(/\s+/g, ' ').trim())
+        .filter(Boolean)
+        .forEach((text) => queue.push({ el: null, text }));
+      return queue;
+    }
+
+    const titleEl = shadowRoot.querySelector('.ifr-title');
+    if (titleEl) {
+      let title = '';
+      if (translationActive) {
+        title = Array.from(titleEl.querySelectorAll('.ifr-trans'))
+          .map((el) => textOf(el))
+          .filter(Boolean)
+          .join(' ');
+      }
+      if (!title) title = textOf(titleEl);
+      if (title) queue.push({ el: titleEl, text: title });
+    }
+    return queue.concat(collectSpeechBlocks());
+  }
+
+  function speechLanguage() {
+    let lang = translationActive ? normalizeLang(settings.targetLang) : '';
+    if (!lang) lang = normalizeLang(document.documentElement.getAttribute('lang') || '');
+    if (!lang) {
+      const contentEl = shadowRoot ? shadowRoot.querySelector('.ifr-content') : null;
+      lang = guessScriptLanguage(contentEl ? contentEl.textContent : '');
+    }
+    return SPEECH_LANG_MAP[lang] || lang || 'zh-CN';
+  }
+
+  function availableVoices() {
+    if (!speechSupported() || typeof window.speechSynthesis.getVoices !== 'function') return [];
+    try {
+      return window.speechSynthesis.getVoices() || [];
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function voiceKey(voice) {
+    return voice.voiceURI || voice.name || '';
+  }
+
+  /** 填充设置区的朗读声音列表：优先列出与当前朗读语言匹配的语音 */
+  function populateVoiceOptions() {
+    const select = shadowRoot ? shadowRoot.querySelector('[data-setting="speechVoice"]') : null;
+    if (!select) return;
+
+    const all = availableVoices();
+    const lang = speechLanguage().toLowerCase();
+    const prefix = lang.split('-')[0];
+    const matched = all.filter((voice) => {
+      const voiceLang = String(voice.lang || '').toLowerCase();
+      return voiceLang === lang || (prefix && voiceLang.startsWith(prefix));
+    });
+    const candidates = matched.length ? matched : all;
+    const current = settings.speechVoice || '';
+
+    const options = ['<option value="">' + escapeHtml(t('voiceAuto')) + '</option>'];
+    const seen = new Set();
+    for (const voice of candidates) {
+      const key = voiceKey(voice);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      const label = (voice.name || key) + (voice.lang ? ' (' + voice.lang + ')' : '');
+      options.push('<option value="' + escapeHtml(key) + '">' + escapeHtml(label) + '</option>');
+    }
+    // 已保存的语音不在当前语言列表中时也保留，避免设置丢失
+    if (current && !seen.has(current)) {
+      const saved = all.find((voice) => voiceKey(voice) === current);
+      const label = saved
+        ? (saved.name || current) + (saved.lang ? ' (' + saved.lang + ')' : '')
+        : t('voiceUnavailable');
+      options.push('<option value="' + escapeHtml(current) + '">' + escapeHtml(label) + '</option>');
+    }
+
+    select.innerHTML = options.join('');
+    select.value = current;
+  }
+
+  function pickSpeechVoice(lang) {
+    const voices = availableVoices();
+    if (!voices.length) return null;
+    const saved = settings.speechVoice || '';
+    if (saved) {
+      const matched = voices.find((voice) => voiceKey(voice) === saved);
+      if (matched) return matched;
+    }
+    const lower = lang.toLowerCase();
+    const prefix = lower.split('-')[0];
+    return (
+      voices.find((voice) => voice.lang && voice.lang.toLowerCase() === lower) ||
+      voices.find((voice) => voice.lang && voice.lang.toLowerCase().startsWith(prefix)) ||
+      null
+    );
+  }
+
+  /* 可朗读的正文块：与翻译收集块保持一致，跳过空块与只包含嵌套块的外层容器 */
+  const SPEAK_BLOCK_SELECTOR = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th, dd, dt, figcaption';
+
+  function blockOwnText(block) {
+    let text = '';
+    const walk = (node) => {
+      if (node.nodeType === 3) {
+        text += node.nodeValue || '';
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      if (node !== block && node.hasAttribute('data-ifr-block')) return;
+      if (node.classList && node.classList.contains('ifr-block-play')) return;
+      for (const child of node.childNodes) walk(child);
+    };
+    walk(block);
+    return text.replace(/\s+/g, ' ').trim();
+  }
+
+  /** 给正文每个可朗读段落前注入常驻播放按钮，便于从指定位置开始朗读 */
+  function decorateSpeakBlocks() {
+    if (!shadowRoot) return;
+    const contentEl = shadowRoot.querySelector('.ifr-content');
+    if (!contentEl || contentEl.querySelector('[data-ifr-block]')) return;
+
+    const blocks = Array.from(contentEl.querySelectorAll(SPEAK_BLOCK_SELECTOR)).filter((el) => {
+      if (!blockOwnText(el)) return false;
+      // 外层容器若只包裹子块（如 blockquote > p），把按钮留给最内层块
+      if (!el.querySelector(SPEAK_BLOCK_SELECTOR)) return true;
+      let directText = '';
+      for (const child of el.childNodes) {
+        if (child.nodeType === 3 && child.nodeValue) directText += child.nodeValue.trim();
+      }
+      return directText.length > 0;
+    });
+
+    blocks.forEach((el, index) => {
+      el.dataset.ifrBlock = String(index);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ifr-block-play';
+      btn.dataset.act = 'speak-block';
+      btn.dataset.blockIndex = String(index);
+      const label = t('speakStartHere');
+      btn.title = label;
+      btn.setAttribute('aria-label', label);
+      btn.innerHTML = PLAY_ICON;
+      el.insertBefore(btn, el.firstChild);
+    });
+  }
+
+  /** 按设置显示或移除段落前的朗读按钮 */
+  function applyBlockPlaySetting() {
+    if (!shadowRoot) return;
+    if (settings.showBlockPlay) {
+      decorateSpeakBlocks();
+      return;
+    }
+    shadowRoot.querySelectorAll('.ifr-block-play').forEach((btn) => btn.remove());
+    shadowRoot.querySelectorAll('[data-ifr-block]').forEach((el) => el.removeAttribute('data-ifr-block'));
+  }
+
+  function setActiveBlockButton(index) {
+    if (!shadowRoot) return;
+    shadowRoot.querySelectorAll('[data-act="speak-block"]').forEach((btn) => {
+      const on = index >= 0 && Number(btn.dataset.blockIndex) === index;
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const title = on ? t('speakStop') : t('speakStartHere');
+      btn.title = title;
+      btn.setAttribute('aria-label', title);
+    });
+  }
+
+  /** 当前朗读段落对应的段落按钮序号；标题 / 选区等无按钮的段落返回 -1 */
+  function blockIndexFor(el) {
+    if (!el || typeof el.closest !== 'function') return -1;
+    const holder = el.hasAttribute('data-ifr-block') ? el : el.closest('[data-ifr-block]');
+    return holder ? Number(holder.dataset.ifrBlock) : -1;
+  }
+
+  /** 把当前朗读的段落滚动到阅读视图中央 */
+  function scrollBlockToCenter(el) {
+    const root = shadowRoot ? shadowRoot.querySelector('.ifr-root') : null;
+    if (!root || !el || !el.isConnected) return;
+    if (el.classList && el.classList.contains('ifr-content')) return;
+    const rootRect = root.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    const delta = elRect.top + elRect.height / 2 - (rootRect.top + rootRect.height / 2);
+    if (Math.abs(delta) < 4) return;
+    root.scrollTo({ top: root.scrollTop + delta, behavior: 'smooth' });
+  }
+
+  function stopSpeaking() {
+    speechSession += 1;
+    speechActive = false;
+    speechBlockIndex = -1;
+    if (speechSupported()) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (err) {
+        /* 忽略 */
+      }
+    }
+    setSpeakButton(false, selectedReadableText() ? t('speakSelectedTitle') : t('speakTitle'));
+    setActiveBlockButton(-1);
+  }
+
+  function startSpeaking(startBlockIndex) {
+    if (!speechSupported()) {
+      setSpeakButton(false, t('speakUnsupported'));
+      return;
+    }
+    const fromBlock = typeof startBlockIndex === 'number' && startBlockIndex >= 0;
+    const queue = buildSpeechQueue(fromBlock ? startBlockIndex : undefined);
+    if (!queue.length) {
+      setSpeakButton(false, t('speakEmpty'));
+      return;
+    }
+
+    const session = ++speechSession;
+    try {
+      window.speechSynthesis.cancel();
+    } catch (err) {
+      /* 忽略 */
+    }
+
+    const lang = speechLanguage();
+    const voice = pickSpeechVoice(lang);
+    let index = 0;
+    speechActive = true;
+    speechBlockIndex = -1;
+    setSpeakButton(true, t('speakStop'));
+    setActiveBlockButton(-1);
+
+    const speakNext = () => {
+      if (session !== speechSession || !speechActive) return;
+      if (index >= queue.length) {
+        stopSpeaking();
+        return;
+      }
+      const item = queue[index];
+      index += 1;
+      speechBlockIndex = blockIndexFor(item.el);
+      setActiveBlockButton(speechBlockIndex);
+      scrollBlockToCenter(item.el);
+      const utterance = new SpeechSynthesisUtterance(item.text);
+      utterance.lang = lang;
+      if (voice) utterance.voice = voice;
+      utterance.onend = speakNext;
+      utterance.onerror = () => {
+        if (session !== speechSession) return;
+        stopSpeaking();
+      };
+      window.speechSynthesis.speak(utterance);
+    };
+
+    // 让出一次事件循环，避免部分 Chromium 版本忽略紧随 cancel 的 speak
+    setTimeout(speakNext, 0);
+  }
+
+  function toggleSpeaking() {
+    if (speechActive) stopSpeaking();
+    else startSpeaking();
+  }
+
+  function toggleSpeakFromBlock(index) {
+    if (speechActive && speechBlockIndex === index) {
+      stopSpeaking();
+      return;
+    }
+    startSpeaking(index);
+  }
+
+  // 语音列表由浏览器异步加载，就绪后刷新设置区的下拉选项
+  try {
+    if (speechSupported() && typeof window.speechSynthesis.addEventListener === 'function') {
+      window.speechSynthesis.addEventListener('voiceschanged', populateVoiceOptions);
+    }
+  } catch (err) {
+    /* 忽略 */
   }
 
   /* ------------------------------------------------------------------ */
@@ -1199,8 +1810,8 @@
     if (!panel) return;
     const expanded = panel.hidden;
     panel.hidden = !expanded;
-    btn.textContent = expanded ? '▴' : '▾';
-    btn.title = expanded ? '收起' : '更多设置';
+    btn.classList.toggle('is-expanded', expanded);
+    btn.title = expanded ? t('collapse') : t('moreSettings');
     btn.setAttribute('aria-label', btn.title);
     btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
   }
@@ -1227,7 +1838,7 @@
       '</style>',
       '<div class="ifr-mask" role="status" aria-live="polite">',
       '  <img class="ifr-wait" src="' + chrome.runtime.getURL('assets/loading-dots.gif') + '" width="120" height="48" alt="" />',
-      '  <div class="ifr-tip">正在生成无图阅读视图…</div>',
+      '  <div class="ifr-tip">' + escapeHtml(t('progressTip')) + '</div>',
       '</div>',
     ].join('');
 
@@ -1251,59 +1862,68 @@
     const readingMinutes = Math.max(1, Math.round(article.textLength / 400));
     const site = location.hostname || '';
     const metaParts = [];
-    if (site) metaParts.push('来源：' + escapeHtml(site));
-    metaParts.push('约 ' + readingMinutes + ' 分钟');
-    metaParts.push('已移除 ' + article.mediaCount + ' 处图片/媒体');
+    if (site) metaParts.push(escapeHtml(t('metaSource', [site])));
+    metaParts.push(escapeHtml(t('metaReadTime', [String(readingMinutes)])));
+    metaParts.push(escapeHtml(t('metaRemoved', [String(article.mediaCount)])));
 
     // 手机端（Edge 手机版）没有 Esc 键，不展示 Esc 相关文案
-    const exitLabel = IS_TOUCH_ONLY ? '退出' : '退出 Esc';
-    const exitTitle = IS_TOUCH_ONLY ? '退出阅读模式' : '退出阅读模式（Esc）';
-    const footText = IS_TOUCH_ONLY
-      ? '已过滤图片与媒体内容'
-      : '已过滤图片与媒体内容 · 按 Esc 退出阅读模式';
+    const exitTitle = IS_TOUCH_ONLY ? t('exitTitle') : t('exitTitleEsc');
+    const footText = IS_TOUCH_ONLY ? t('footText') : t('footTextEsc');
     const langOptions = TARGET_LANGS.map(
-      (item) => '<option value="' + item[0] + '">' + item[1] + '</option>'
+      (item) => '<option value="' + item[0] + '">' + escapeHtml(t(item[1])) + '</option>'
     ).join('');
+    const themeButtonsHtml = THEMES.map((theme) => {
+      const label = escapeHtml(THEME_LABELS[theme]);
+      return (
+        '<button class="ifr-btn ifr-icon" data-theme-btn="' + theme + '" title="' + label + '" aria-label="' + label + '">' +
+        THEME_ICONS[theme] +
+        '</button>'
+      );
+    }).join('');
     // 手机端宽度固定为单栏，不提供宽屏切换
+    const widthLabel = escapeHtml(t('widthWide'));
     const widthBtnHtml = IS_TOUCH_ONLY
       ? ''
-      : '        <button class="ifr-btn" data-act="width">宽屏</button>';
+      : '<button class="ifr-btn ifr-icon" data-act="width" title="' + widthLabel + '" aria-label="' + widthLabel + '">' + ICON_WIDTH + '</button>';
 
     shadow.innerHTML = [
       '<style>' + READER_CSS + '</style>',
       '<div class="ifr-root" data-theme="light">',
       '  <div class="ifr-header">',
       '    <div class="ifr-toolbar">',
-      '      <span class="ifr-brand">无图阅读</span>',
+      '      <span class="ifr-brand">' + escapeHtml(t('brand')) + '</span>',
       '      <span class="ifr-spacer"></span>',
-      '      <button class="ifr-btn ifr-close" data-act="close" title="' + exitTitle + '">' + exitLabel + '</button>',
-      '      <button class="ifr-btn ifr-more" data-act="more" title="更多设置" aria-label="更多设置" aria-expanded="false">▾</button>',
+      '      <button class="ifr-btn ifr-icon ifr-speak" data-act="speak" title="' + escapeHtml(t('speakTitle')) + '" aria-label="' + escapeHtml(t('speakTitle')) + '" aria-pressed="false">' + SPEAK_ICON + '</button>',
+      '      <button class="ifr-btn ifr-icon ifr-close" data-act="close" title="' + escapeHtml(exitTitle) + '" aria-label="' + escapeHtml(exitTitle) + '">' + ICON_CLOSE + '</button>',
+      '      <button class="ifr-btn ifr-icon ifr-more" data-act="more" title="' + escapeHtml(t('moreSettings')) + '" aria-label="' + escapeHtml(t('moreSettings')) + '" aria-expanded="false">' + ICON_MORE + '</button>',
       '    </div>',
       '    <div class="ifr-more-panel" hidden>',
       '      <div class="ifr-row">',
-      '        <button class="ifr-btn" data-act="font-dec" title="减小字号">A−</button>',
-      '        <button class="ifr-btn" data-act="font-inc" title="增大字号">A+</button>',
-      '        <button class="ifr-btn" data-act="font-reset" title="恢复默认字号">A原始</button>',
+      '        <button class="ifr-btn ifr-icon" data-act="font-dec" title="' + escapeHtml(t('fontDec')) + '" aria-label="' + escapeHtml(t('fontDec')) + '">' + ICON_FONT_DEC + '</button>',
+      '        <button class="ifr-btn ifr-icon" data-act="font-inc" title="' + escapeHtml(t('fontInc')) + '" aria-label="' + escapeHtml(t('fontInc')) + '">' + ICON_FONT_INC + '</button>',
+      '        <button class="ifr-btn ifr-icon" data-act="font-reset" title="' + escapeHtml(t('fontReset')) + '" aria-label="' + escapeHtml(t('fontReset')) + '">' + ICON_FONT_RESET + '</button>',
       '      </div>',
       '      <div class="ifr-row">',
-      '        <button class="ifr-btn" data-theme-btn="light">日间</button>',
-      '        <button class="ifr-btn" data-theme-btn="sepia">护眼</button>',
-      '        <button class="ifr-btn" data-theme-btn="dark">夜间</button>',
+      themeButtonsHtml,
       widthBtnHtml,
       '      </div>',
       '      <div class="ifr-row">',
-      '        <label class="ifr-field">目标语言<select class="ifr-select" data-setting="targetLang">' + langOptions + '</select></label>',
-      '        <label class="ifr-field">译文颜色<input class="ifr-color" type="color" data-setting="transTextColor" /></label>',
-      '        <label class="ifr-field">译文背景<input class="ifr-color" type="color" data-setting="transBgColor" /></label>',
-      '        <button class="ifr-btn" data-act="translate" title="翻译正文">翻译</button>',
+      '        <label class="ifr-field">' + escapeHtml(t('targetLangLabel')) + '<select class="ifr-select" data-setting="targetLang">' + langOptions + '</select></label>',
+      '        <label class="ifr-field">' + escapeHtml(t('transTextColor')) + '<input class="ifr-color" type="color" data-setting="transTextColor" /></label>',
+      '        <label class="ifr-field">' + escapeHtml(t('transBgColor')) + '<input class="ifr-color" type="color" data-setting="transBgColor" /></label>',
+      '        <button class="ifr-btn ifr-icon" data-act="translate" title="' + escapeHtml(t('translateTitle')) + '" aria-label="' + escapeHtml(t('translateTitle')) + '">' + ICON_TRANSLATE + '</button>',
+      '      </div>',
+      '      <div class="ifr-row">',
+      '        <label class="ifr-field">' + escapeHtml(t('speechVoiceLabel')) + '<select class="ifr-select" data-setting="speechVoice"></select></label>',
+      '        <button class="ifr-btn ifr-icon" data-act="toggle-block-play" aria-pressed="true" title="' + escapeHtml(t('hideBlockPlay')) + '" aria-label="' + escapeHtml(t('hideBlockPlay')) + '">' + ICON_BLOCK_PLAY + '</button>',
       '      </div>',
       '    </div>',
       '  </div>',
       '  <div class="ifr-main">',
-      '    <h1 class="ifr-title">' + escapeHtml(article.title || document.title || '未命名页面') + '</h1>',
+      '    <h1 class="ifr-title">' + escapeHtml(article.title || document.title || t('untitledPage')) + '</h1>',
       '    <div class="ifr-meta"><span>' + metaParts.join('</span><span>') + '</span></div>',
       '    <article class="ifr-content">' + article.html + '</article>',
-      '    <div class="ifr-foot">' + footText + '</div>',
+      '    <div class="ifr-foot">' + escapeHtml(footText) + '</div>',
       '  </div>',
       '</div>',
     ].join('');
@@ -1353,10 +1973,40 @@
         case 'translate':
           toggleTranslation();
           break;
+        case 'speak':
+          toggleSpeaking();
+          break;
+        case 'speak-block':
+          toggleSpeakFromBlock(Number(actionBtn.dataset.blockIndex));
+          break;
+        case 'toggle-block-play':
+          settings.showBlockPlay = !settings.showBlockPlay;
+          applyVisualSettings();
+          saveSettings();
+          break;
         default:
           break;
       }
     });
+
+    // 点击朗读按钮时阻止 mousedown 默认行为，避免正文选区被清除
+    shadow.addEventListener('mousedown', (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest('[data-act="speak"]')) {
+        const text = readerSelection();
+        if (text) cachedSelectionText = text;
+        keepSelectionCacheUntil = Date.now() + 500;
+        event.preventDefault();
+        return;
+      }
+      // 点击阅读视图其他位置视为放弃之前的选区
+      cachedSelectionText = '';
+      keepSelectionCacheUntil = 0;
+      refreshSpeakButtonTitle();
+    });
+
+    shadow.addEventListener('selectionchange', handleSelectionChange);
 
     // 展开区里的目标语言与译文颜色
     shadow.addEventListener('change', (event) => {
@@ -1388,7 +2038,12 @@
         article = await extractArticle();
       } catch (err) {
         console.warn('[无图阅读模式] 正文提取失败：', err);
-        article = { title: document.title, html: '<p>无法解析当前页面正文。</p>', textLength: 0, mediaCount: 0 };
+        article = {
+          title: document.title,
+          html: '<p>' + escapeHtml(t('parseFailed')) + '</p>',
+          textLength: 0,
+          mediaCount: 0,
+        };
       }
 
       if (active) return true;
@@ -1398,7 +2053,7 @@
       if (remaining > 0) await sleep(remaining);
 
       currentArticleHtml = article.html || '';
-      currentArticleTitle = article.title || document.title || '未命名页面';
+      currentArticleTitle = article.title || document.title || t('untitledPage');
       const built = buildHost(article);
       hostEl = built.host;
       shadowRoot = built.shadow;
@@ -1441,7 +2096,10 @@
   function closeReader() {
     if (!active) return false;
 
+    stopSpeaking();
     stopTranslation();
+    cachedSelectionText = '';
+    keepSelectionCacheUntil = 0;
     currentArticleHtml = '';
     currentArticleTitle = '';
 
@@ -1491,6 +2149,12 @@
   }
 
   document.addEventListener('keydown', onPageShortcut, true);
+
+  // 阅读视图内选中 / 取消选中文字时更新朗读按钮提示
+  document.addEventListener('selectionchange', () => {
+    if (!active) return;
+    handleSelectionChange();
+  });
 
   /* ------------------------------------------------------------------ */
   /* 消息通信                                                           */

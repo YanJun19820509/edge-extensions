@@ -1,0 +1,350 @@
+{
+  "extName": {
+    "message": "無圖閱讀模式",
+    "description": "擴充功能名稱"
+  },
+  "extDescription": {
+    "message": "把目前網頁轉換為只保留正文的閱讀檢視，自動過濾圖片、影片與雜亂版面",
+    "description": "擴充功能描述"
+  },
+  "actionTitle": {
+    "message": "無圖閱讀模式（點擊切換）",
+    "description": "工具列圖示的懸停提示"
+  },
+  "commandToggleReader": {
+    "message": "切換無圖閱讀模式",
+    "description": "快捷鍵命令描述"
+  },
+  "brand": {
+    "message": "無圖閱讀",
+    "description": "閱讀檢視頂部品牌文字"
+  },
+  "progressTip": {
+    "message": "正在產生無圖閱讀檢視…",
+    "description": "處理中遮罩的提示文字"
+  },
+  "parseFailed": {
+    "message": "無法解析目前頁面正文。",
+    "description": "正文擷取失敗時的提示"
+  },
+  "untitledPage": {
+    "message": "未命名頁面",
+    "description": "頁面沒有標題時的備援標題"
+  },
+  "metaSource": {
+    "message": "來源：$1",
+    "description": "閱讀資訊列中的來源網域，$1 為網域"
+  },
+  "metaReadTime": {
+    "message": "約 $1 分鐘",
+    "description": "預估閱讀時間，$1 為分鐘數"
+  },
+  "metaRemoved": {
+    "message": "已移除 $1 處圖片/媒體",
+    "description": "已移除的媒體數量，$1 為數量"
+  },
+  "exitTitle": {
+    "message": "結束閱讀模式",
+    "description": "結束按鈕提示（觸控裝置）"
+  },
+  "exitTitleEsc": {
+    "message": "結束閱讀模式（Esc）",
+    "description": "結束按鈕提示（含 Esc 鍵裝置）"
+  },
+  "footText": {
+    "message": "已過濾圖片與媒體內容",
+    "description": "閱讀檢視底部提示（觸控裝置）"
+  },
+  "footTextEsc": {
+    "message": "已過濾圖片與媒體內容 · 按 Esc 結束閱讀模式",
+    "description": "閱讀檢視底部提示（含 Esc 鍵裝置）"
+  },
+  "speakTitle": {
+    "message": "朗讀正文",
+    "description": "朗讀按鈕提示"
+  },
+  "speakSelectedTitle": {
+    "message": "朗讀所選內容",
+    "description": "選取文字後的朗讀按鈕提示"
+  },
+  "speakStop": {
+    "message": "停止朗讀",
+    "description": "正在朗讀時的停止按鈕提示"
+  },
+  "speakStartHere": {
+    "message": "從這裡開始朗讀",
+    "description": "段落朗讀按鈕提示"
+  },
+  "speakUnsupported": {
+    "message": "目前瀏覽器不支援朗讀",
+    "description": "瀏覽器不支援語音合成時的提示"
+  },
+  "speakEmpty": {
+    "message": "沒有可朗讀的內容",
+    "description": "正文為空時的朗讀提示"
+  },
+  "moreSettings": {
+    "message": "更多設定",
+    "description": "展開設定區按鈕提示"
+  },
+  "collapse": {
+    "message": "收起",
+    "description": "收起設定區按鈕提示"
+  },
+  "fontDec": {
+    "message": "縮小字號",
+    "description": "縮小字號按鈕提示"
+  },
+  "fontInc": {
+    "message": "放大字號",
+    "description": "放大字號按鈕提示"
+  },
+  "fontReset": {
+    "message": "還原預設字號",
+    "description": "還原預設字號按鈕提示"
+  },
+  "themeLight": {
+    "message": "日間",
+    "description": "日間主題按鈕提示"
+  },
+  "themeSepia": {
+    "message": "護眼",
+    "description": "護眼主題按鈕提示"
+  },
+  "themeDark": {
+    "message": "夜間",
+    "description": "夜間主題按鈕提示"
+  },
+  "widthWide": {
+    "message": "切換為寬螢幕",
+    "description": "切換為寬螢幕按鈕提示"
+  },
+  "widthNormal": {
+    "message": "切換為標準寬度",
+    "description": "切換為標準寬度按鈕提示"
+  },
+  "targetLangLabel": {
+    "message": "目標語言",
+    "description": "翻譯目標語言標籤"
+  },
+  "transTextColor": {
+    "message": "譯文文字顏色",
+    "description": "譯文文字顏色標籤"
+  },
+  "transBgColor": {
+    "message": "譯文背景",
+    "description": "譯文背景顏色標籤"
+  },
+  "translateTitle": {
+    "message": "翻譯正文",
+    "description": "翻譯按鈕提示"
+  },
+  "speechVoiceLabel": {
+    "message": "朗讀語音",
+    "description": "朗讀語音選擇標籤"
+  },
+  "hideBlockPlay": {
+    "message": "隱藏段落朗讀按鈕",
+    "description": "隱藏段落朗讀按鈕提示"
+  },
+  "showBlockPlay": {
+    "message": "顯示段落朗讀按鈕",
+    "description": "顯示段落朗讀按鈕提示"
+  },
+  "voiceAuto": {
+    "message": "跟隨語言自動選擇",
+    "description": "朗讀語音自動選擇選項"
+  },
+  "voiceUnavailable": {
+    "message": "已選語音（目前無法使用）",
+    "description": "已儲存的語音無法使用時的選項文字"
+  },
+  "transUnsupported": {
+    "message": "瀏覽器不支援",
+    "description": "瀏覽器不支援翻譯時的按鈕文字"
+  },
+  "transNothing": {
+    "message": "無可翻譯內容",
+    "description": "沒有可翻譯內容時的按鈕文字"
+  },
+  "transSameLang": {
+    "message": "已是目標語言",
+    "description": "原文已是目標語言時的按鈕文字"
+  },
+  "transDownloading": {
+    "message": "下載模型 $1%",
+    "description": "翻譯模型下載進度，$1 為百分比"
+  },
+  "transDownloadClick": {
+    "message": "點擊下載模型",
+    "description": "需要使用者點擊下載翻譯模型時的按鈕文字"
+  },
+  "transUnsupportedPair": {
+    "message": "不支援該語言組合",
+    "description": "瀏覽器不支援該語言組合時的按鈕文字"
+  },
+  "transModelFailed": {
+    "message": "模型載入失敗",
+    "description": "翻譯模型載入失敗時的按鈕文字"
+  },
+  "transProgress": {
+    "message": "翻譯中 $1/$2",
+    "description": "翻譯進度，$1 為已完成數，$2 為總數"
+  },
+  "transFailed": {
+    "message": "翻譯失敗",
+    "description": "翻譯失敗時的按鈕文字"
+  },
+  "transShowOriginal": {
+    "message": "顯示原文",
+    "description": "翻譯完成後還原原文的按鈕文字"
+  },
+  "transRestoreTitle": {
+    "message": "點擊還原原文",
+    "description": "還原原文按鈕提示"
+  },
+  "transAction": {
+    "message": "翻譯",
+    "description": "翻譯按鈕文字"
+  },
+  "langZh": {
+    "message": "簡體中文",
+    "description": "目標語言名稱：簡體中文"
+  },
+  "langEn": {
+    "message": "英語",
+    "description": "目標語言名稱：英語"
+  },
+  "langJa": {
+    "message": "日語",
+    "description": "目標語言名稱：日語"
+  },
+  "langKo": {
+    "message": "韓語",
+    "description": "目標語言名稱：韓語"
+  },
+  "langFr": {
+    "message": "法語",
+    "description": "目標語言名稱：法語"
+  },
+  "langDe": {
+    "message": "德語",
+    "description": "目標語言名稱：德語"
+  },
+  "langEs": {
+    "message": "西班牙語",
+    "description": "目標語言名稱：西班牙語"
+  },
+  "langRu": {
+    "message": "俄語",
+    "description": "目標語言名稱：俄語"
+  },
+  "langPt": {
+    "message": "葡萄牙語",
+    "description": "目標語言名稱：葡萄牙語"
+  },
+  "langIt": {
+    "message": "義大利語",
+    "description": "目標語言名稱：義大利語"
+  },
+  "langAr": {
+    "message": "阿拉伯語",
+    "description": "目標語言名稱：阿拉伯語"
+  },
+  "langHi": {
+    "message": "印地語",
+    "description": "目標語言名稱：印地語"
+  },
+  "langTh": {
+    "message": "泰語",
+    "description": "目標語言名稱：泰語"
+  },
+  "langVi": {
+    "message": "越南語",
+    "description": "目標語言名稱：越南語"
+  },
+  "langId": {
+    "message": "印尼語",
+    "description": "目標語言名稱：印尼語"
+  },
+  "langTr": {
+    "message": "土耳其語",
+    "description": "目標語言名稱：土耳其語"
+  },
+  "langNl": {
+    "message": "荷蘭語",
+    "description": "目標語言名稱：荷蘭語"
+  },
+  "langPl": {
+    "message": "波蘭語",
+    "description": "目標語言名稱：波蘭語"
+  },
+  "langUk": {
+    "message": "烏克蘭語",
+    "description": "目標語言名稱：烏克蘭語"
+  },
+  "popupDetecting": {
+    "message": "正在偵測目前頁面…",
+    "description": "彈出面板初始狀態文字"
+  },
+  "popupStatusUnsupported": {
+    "message": "目前頁面不支援閱讀模式",
+    "description": "彈出面板狀態：目前頁面不支援"
+  },
+  "popupStatusOn": {
+    "message": "已開啟 · 目前頁面為無圖閱讀檢視",
+    "description": "彈出面板狀態：閱讀模式已開啟"
+  },
+  "popupStatusOff": {
+    "message": "未開啟",
+    "description": "彈出面板狀態：閱讀模式未開啟"
+  },
+  "popupEnter": {
+    "message": "進入無圖閱讀模式",
+    "description": "彈出面板進入閱讀模式按鈕"
+  },
+  "popupExit": {
+    "message": "結束無圖閱讀模式",
+    "description": "彈出面板結束閱讀模式按鈕"
+  },
+  "popupHintUnsupported": {
+    "message": "瀏覽器內部頁面、擴充功能商店等頁面無法使用",
+    "description": "彈出面板提示：頁面不支援"
+  },
+  "popupHintNoShortcut": {
+    "message": "快捷鍵未指派，請點「設定」重新綁定",
+    "description": "彈出面板提示：快捷鍵未指派"
+  },
+  "popupHintShortcut": {
+    "message": "快捷鍵：$1",
+    "description": "彈出面板提示：目前快捷鍵，$1 為快捷鍵"
+  },
+  "popupShortcutUnassigned": {
+    "message": "未指派",
+    "description": "快捷鍵未指派時的預留文字"
+  },
+  "popupShortcutLabel": {
+    "message": "快捷鍵",
+    "description": "彈出面板快捷鍵標籤"
+  },
+  "popupSettings": {
+    "message": "設定",
+    "description": "彈出面板設定按鈕"
+  },
+  "popupFooter": {
+    "message": "閱讀檢視頂部可調整字號、主題，點「▾」展開翻譯與譯文配色",
+    "description": "彈出面板底部說明"
+  },
+  "popupEnableFailed": {
+    "message": "無法在此頁面啟用閱讀模式",
+    "description": "彈出面板提示：啟用失敗"
+  },
+  "popupCopied": {
+    "message": "已複製網址，貼到網址列開啟設定",
+    "description": "彈出面板提示：已複製快捷鍵設定網址"
+  },
+  "popupOpenUrl": {
+    "message": "請在網址列開啟 $1",
+    "description": "彈出面板提示：手動開啟快捷鍵設定網址，$1 為網址"
+  }
+}

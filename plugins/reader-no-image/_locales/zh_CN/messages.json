@@ -14,5 +14,337 @@
   "commandToggleReader": {
     "message": "切换无图阅读模式",
     "description": "快捷键命令描述"
+  },
+  "brand": {
+    "message": "无图阅读",
+    "description": "阅读视图顶部品牌文字"
+  },
+  "progressTip": {
+    "message": "正在生成无图阅读视图…",
+    "description": "处理中遮罩的提示文字"
+  },
+  "parseFailed": {
+    "message": "无法解析当前页面正文。",
+    "description": "正文提取失败时的提示"
+  },
+  "untitledPage": {
+    "message": "未命名页面",
+    "description": "页面没有标题时的兜底标题"
+  },
+  "metaSource": {
+    "message": "来源：$1",
+    "description": "阅读信息条中的来源域名，$1 为域名"
+  },
+  "metaReadTime": {
+    "message": "约 $1 分钟",
+    "description": "预计阅读时长，$1 为分钟数"
+  },
+  "metaRemoved": {
+    "message": "已移除 $1 处图片/媒体",
+    "description": "已移除的媒体数量，$1 为数量"
+  },
+  "exitTitle": {
+    "message": "退出阅读模式",
+    "description": "退出按钮提示（触屏设备）"
+  },
+  "exitTitleEsc": {
+    "message": "退出阅读模式（Esc）",
+    "description": "退出按钮提示（带 Esc 键设备）"
+  },
+  "footText": {
+    "message": "已过滤图片与媒体内容",
+    "description": "阅读视图底部提示（触屏设备）"
+  },
+  "footTextEsc": {
+    "message": "已过滤图片与媒体内容 · 按 Esc 退出阅读模式",
+    "description": "阅读视图底部提示（带 Esc 键设备）"
+  },
+  "speakTitle": {
+    "message": "朗读正文",
+    "description": "朗读按钮提示"
+  },
+  "speakSelectedTitle": {
+    "message": "朗读所选内容",
+    "description": "选中文字后的朗读按钮提示"
+  },
+  "speakStop": {
+    "message": "停止朗读",
+    "description": "正在朗读时的停止按钮提示"
+  },
+  "speakStartHere": {
+    "message": "从这里开始朗读",
+    "description": "段落朗读按钮提示"
+  },
+  "speakUnsupported": {
+    "message": "当前浏览器不支持朗读",
+    "description": "浏览器不支持语音合成时的提示"
+  },
+  "speakEmpty": {
+    "message": "没有可朗读的内容",
+    "description": "正文为空时的朗读提示"
+  },
+  "moreSettings": {
+    "message": "更多设置",
+    "description": "展开设置区按钮提示"
+  },
+  "collapse": {
+    "message": "收起",
+    "description": "收起设置区按钮提示"
+  },
+  "fontDec": {
+    "message": "减小字号",
+    "description": "减小字号按钮提示"
+  },
+  "fontInc": {
+    "message": "增大字号",
+    "description": "增大字号按钮提示"
+  },
+  "fontReset": {
+    "message": "恢复默认字号",
+    "description": "恢复默认字号按钮提示"
+  },
+  "themeLight": {
+    "message": "日间",
+    "description": "日间主题按钮提示"
+  },
+  "themeSepia": {
+    "message": "护眼",
+    "description": "护眼主题按钮提示"
+  },
+  "themeDark": {
+    "message": "夜间",
+    "description": "夜间主题按钮提示"
+  },
+  "widthWide": {
+    "message": "切换为宽屏",
+    "description": "切换为宽屏按钮提示"
+  },
+  "widthNormal": {
+    "message": "切换为标准宽",
+    "description": "切换为标准宽按钮提示"
+  },
+  "targetLangLabel": {
+    "message": "目标语言",
+    "description": "翻译目标语言标签"
+  },
+  "transTextColor": {
+    "message": "译文颜色",
+    "description": "译文文字颜色标签"
+  },
+  "transBgColor": {
+    "message": "译文背景",
+    "description": "译文背景颜色标签"
+  },
+  "translateTitle": {
+    "message": "翻译正文",
+    "description": "翻译按钮提示"
+  },
+  "speechVoiceLabel": {
+    "message": "朗读声音",
+    "description": "朗读语音选择标签"
+  },
+  "hideBlockPlay": {
+    "message": "隐藏段落朗读按钮",
+    "description": "隐藏段落朗读按钮提示"
+  },
+  "showBlockPlay": {
+    "message": "显示段落朗读按钮",
+    "description": "显示段落朗读按钮提示"
+  },
+  "voiceAuto": {
+    "message": "跟随语言自动选择",
+    "description": "朗读语音自动选择选项"
+  },
+  "voiceUnavailable": {
+    "message": "已选语音（当前不可用）",
+    "description": "已保存的语音不可用时的选项文字"
+  },
+  "transUnsupported": {
+    "message": "浏览器不支持",
+    "description": "浏览器不支持翻译时的按钮文字"
+  },
+  "transNothing": {
+    "message": "无可翻译内容",
+    "description": "没有可翻译内容时的按钮文字"
+  },
+  "transSameLang": {
+    "message": "已是目标语言",
+    "description": "原文已是目标语言时的按钮文字"
+  },
+  "transDownloading": {
+    "message": "下载模型 $1%",
+    "description": "翻译模型下载进度，$1 为百分比"
+  },
+  "transDownloadClick": {
+    "message": "点击下载模型",
+    "description": "需要用户点击下载翻译模型时的按钮文字"
+  },
+  "transUnsupportedPair": {
+    "message": "不支持该语言对",
+    "description": "浏览器不支持该语言对时的按钮文字"
+  },
+  "transModelFailed": {
+    "message": "模型加载失败",
+    "description": "翻译模型加载失败时的按钮文字"
+  },
+  "transProgress": {
+    "message": "翻译中 $1/$2",
+    "description": "翻译进度，$1 为已完成数，$2 为总数"
+  },
+  "transFailed": {
+    "message": "翻译失败",
+    "description": "翻译失败时的按钮文字"
+  },
+  "transShowOriginal": {
+    "message": "显示原文",
+    "description": "翻译完成后还原原文的按钮文字"
+  },
+  "transRestoreTitle": {
+    "message": "点击还原原文",
+    "description": "还原原文按钮提示"
+  },
+  "transAction": {
+    "message": "翻译",
+    "description": "翻译按钮文字"
+  },
+  "langZh": {
+    "message": "简体中文",
+    "description": "目标语言名称：简体中文"
+  },
+  "langEn": {
+    "message": "英语",
+    "description": "目标语言名称：英语"
+  },
+  "langJa": {
+    "message": "日语",
+    "description": "目标语言名称：日语"
+  },
+  "langKo": {
+    "message": "韩语",
+    "description": "目标语言名称：韩语"
+  },
+  "langFr": {
+    "message": "法语",
+    "description": "目标语言名称：法语"
+  },
+  "langDe": {
+    "message": "德语",
+    "description": "目标语言名称：德语"
+  },
+  "langEs": {
+    "message": "西班牙语",
+    "description": "目标语言名称：西班牙语"
+  },
+  "langRu": {
+    "message": "俄语",
+    "description": "目标语言名称：俄语"
+  },
+  "langPt": {
+    "message": "葡萄牙语",
+    "description": "目标语言名称：葡萄牙语"
+  },
+  "langIt": {
+    "message": "意大利语",
+    "description": "目标语言名称：意大利语"
+  },
+  "langAr": {
+    "message": "阿拉伯语",
+    "description": "目标语言名称：阿拉伯语"
+  },
+  "langHi": {
+    "message": "印地语",
+    "description": "目标语言名称：印地语"
+  },
+  "langTh": {
+    "message": "泰语",
+    "description": "目标语言名称：泰语"
+  },
+  "langVi": {
+    "message": "越南语",
+    "description": "目标语言名称：越南语"
+  },
+  "langId": {
+    "message": "印尼语",
+    "description": "目标语言名称：印尼语"
+  },
+  "langTr": {
+    "message": "土耳其语",
+    "description": "目标语言名称：土耳其语"
+  },
+  "langNl": {
+    "message": "荷兰语",
+    "description": "目标语言名称：荷兰语"
+  },
+  "langPl": {
+    "message": "波兰语",
+    "description": "目标语言名称：波兰语"
+  },
+  "langUk": {
+    "message": "乌克兰语",
+    "description": "目标语言名称：乌克兰语"
+  },
+  "popupDetecting": {
+    "message": "正在检测当前页面…",
+    "description": "弹窗初始状态文字"
+  },
+  "popupStatusUnsupported": {
+    "message": "当前页面不支持阅读模式",
+    "description": "弹窗状态：当前页面不支持"
+  },
+  "popupStatusOn": {
+    "message": "已开启 · 当前页面为无图阅读视图",
+    "description": "弹窗状态：阅读模式已开启"
+  },
+  "popupStatusOff": {
+    "message": "未开启",
+    "description": "弹窗状态：阅读模式未开启"
+  },
+  "popupEnter": {
+    "message": "进入无图阅读模式",
+    "description": "弹窗进入阅读模式按钮"
+  },
+  "popupExit": {
+    "message": "退出无图阅读模式",
+    "description": "弹窗退出阅读模式按钮"
+  },
+  "popupHintUnsupported": {
+    "message": "浏览器内部页面、扩展商店等页面无法使用",
+    "description": "弹窗提示：页面不支持"
+  },
+  "popupHintNoShortcut": {
+    "message": "快捷键未分配，请点“设置”重新绑定",
+    "description": "弹窗提示：快捷键未分配"
+  },
+  "popupHintShortcut": {
+    "message": "快捷键：$1",
+    "description": "弹窗提示：当前快捷键，$1 为快捷键"
+  },
+  "popupShortcutUnassigned": {
+    "message": "未分配",
+    "description": "快捷键未分配时的占位文字"
+  },
+  "popupShortcutLabel": {
+    "message": "快捷键",
+    "description": "弹窗快捷键标签"
+  },
+  "popupSettings": {
+    "message": "设置",
+    "description": "弹窗设置按钮"
+  },
+  "popupFooter": {
+    "message": "阅读视图顶部可调整字号、主题，点「▾」展开翻译与译文配色",
+    "description": "弹窗底部说明"
+  },
+  "popupEnableFailed": {
+    "message": "无法在此页面启用阅读模式",
+    "description": "弹窗提示：启用失败"
+  },
+  "popupCopied": {
+    "message": "已复制地址，粘贴到地址栏打开设置",
+    "description": "弹窗提示：已复制快捷键设置地址"
+  },
+  "popupOpenUrl": {
+    "message": "请在地址栏打开 $1",
+    "description": "弹窗提示：手动打开快捷键设置地址，$1 为地址"
   }
 }

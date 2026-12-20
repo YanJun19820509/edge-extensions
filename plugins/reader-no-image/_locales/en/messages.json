@@ -1,0 +1,350 @@
+{
+  "extName": {
+    "message": "No-Image Reader",
+    "description": "Extension name"
+  },
+  "extDescription": {
+    "message": "Turn the current page into a text-only reading view, removing images, videos, and clutter.",
+    "description": "Extension description"
+  },
+  "actionTitle": {
+    "message": "No-Image Reader (click to toggle)",
+    "description": "Toolbar icon tooltip"
+  },
+  "commandToggleReader": {
+    "message": "Toggle No-Image Reader",
+    "description": "Keyboard shortcut command description"
+  },
+  "brand": {
+    "message": "No-Image Reader",
+    "description": "Brand text at the top of the reading view"
+  },
+  "progressTip": {
+    "message": "Generating reading view…",
+    "description": "Text shown on the progress overlay"
+  },
+  "parseFailed": {
+    "message": "Unable to extract the article text from this page.",
+    "description": "Message shown when article extraction fails"
+  },
+  "untitledPage": {
+    "message": "Untitled page",
+    "description": "Fallback title when the page has no title"
+  },
+  "metaSource": {
+    "message": "Source: $1",
+    "description": "Source domain in the reading info bar; $1 is the domain"
+  },
+  "metaReadTime": {
+    "message": "About $1 min read",
+    "description": "Estimated reading time; $1 is the number of minutes"
+  },
+  "metaRemoved": {
+    "message": "$1 images/media removed",
+    "description": "Number of removed media items; $1 is the count"
+  },
+  "exitTitle": {
+    "message": "Exit reading mode",
+    "description": "Exit button tooltip on touch devices"
+  },
+  "exitTitleEsc": {
+    "message": "Exit reading mode (Esc)",
+    "description": "Exit button tooltip on devices with an Esc key"
+  },
+  "footText": {
+    "message": "Images and media filtered out",
+    "description": "Footer text in the reading view on touch devices"
+  },
+  "footTextEsc": {
+    "message": "Images and media filtered out · Press Esc to exit reading mode",
+    "description": "Footer text in the reading view on devices with an Esc key"
+  },
+  "speakTitle": {
+    "message": "Read aloud",
+    "description": "Read aloud button tooltip"
+  },
+  "speakSelectedTitle": {
+    "message": "Read selection aloud",
+    "description": "Read aloud button tooltip when text is selected"
+  },
+  "speakStop": {
+    "message": "Stop reading",
+    "description": "Stop button tooltip while reading aloud"
+  },
+  "speakStartHere": {
+    "message": "Read aloud from here",
+    "description": "Paragraph read button tooltip"
+  },
+  "speakUnsupported": {
+    "message": "Speech is not supported in this browser",
+    "description": "Message when speech synthesis is unavailable"
+  },
+  "speakEmpty": {
+    "message": "Nothing to read aloud",
+    "description": "Message when there is no text to read aloud"
+  },
+  "moreSettings": {
+    "message": "More settings",
+    "description": "Tooltip for the button that expands settings"
+  },
+  "collapse": {
+    "message": "Collapse",
+    "description": "Tooltip for the button that collapses settings"
+  },
+  "fontDec": {
+    "message": "Decrease font size",
+    "description": "Decrease font size button tooltip"
+  },
+  "fontInc": {
+    "message": "Increase font size",
+    "description": "Increase font size button tooltip"
+  },
+  "fontReset": {
+    "message": "Reset font size",
+    "description": "Reset font size button tooltip"
+  },
+  "themeLight": {
+    "message": "Light",
+    "description": "Light theme button tooltip"
+  },
+  "themeSepia": {
+    "message": "Sepia",
+    "description": "Sepia theme button tooltip"
+  },
+  "themeDark": {
+    "message": "Dark",
+    "description": "Dark theme button tooltip"
+  },
+  "widthWide": {
+    "message": "Switch to wide layout",
+    "description": "Tooltip for switching to wide layout"
+  },
+  "widthNormal": {
+    "message": "Switch to standard width",
+    "description": "Tooltip for switching to standard width"
+  },
+  "targetLangLabel": {
+    "message": "Target language",
+    "description": "Translation target language label"
+  },
+  "transTextColor": {
+    "message": "Translation color",
+    "description": "Translation text color label"
+  },
+  "transBgColor": {
+    "message": "Translation background",
+    "description": "Translation background color label"
+  },
+  "translateTitle": {
+    "message": "Translate article",
+    "description": "Translate button tooltip"
+  },
+  "speechVoiceLabel": {
+    "message": "Reading voice",
+    "description": "Speech voice selection label"
+  },
+  "hideBlockPlay": {
+    "message": "Hide paragraph read buttons",
+    "description": "Tooltip for hiding paragraph read buttons"
+  },
+  "showBlockPlay": {
+    "message": "Show paragraph read buttons",
+    "description": "Tooltip for showing paragraph read buttons"
+  },
+  "voiceAuto": {
+    "message": "Auto (match language)",
+    "description": "Option for automatic voice selection"
+  },
+  "voiceUnavailable": {
+    "message": "Selected voice (currently unavailable)",
+    "description": "Option label when the saved voice is unavailable"
+  },
+  "transUnsupported": {
+    "message": "Browser not supported",
+    "description": "Button text when the browser does not support translation"
+  },
+  "transNothing": {
+    "message": "Nothing to translate",
+    "description": "Button text when there is nothing to translate"
+  },
+  "transSameLang": {
+    "message": "Already in target language",
+    "description": "Button text when the article is already in the target language"
+  },
+  "transDownloading": {
+    "message": "Downloading model $1%",
+    "description": "Translation model download progress; $1 is the percentage"
+  },
+  "transDownloadClick": {
+    "message": "Click to download model",
+    "description": "Button text when the user needs to click to download the model"
+  },
+  "transUnsupportedPair": {
+    "message": "Language pair not supported",
+    "description": "Button text when the language pair is not supported"
+  },
+  "transModelFailed": {
+    "message": "Failed to load model",
+    "description": "Button text when the translation model fails to load"
+  },
+  "transProgress": {
+    "message": "Translating $1/$2",
+    "description": "Translation progress; $1 is completed and $2 is total"
+  },
+  "transFailed": {
+    "message": "Translation failed",
+    "description": "Button text when translation fails"
+  },
+  "transShowOriginal": {
+    "message": "Show original",
+    "description": "Button text to restore the original text after translation"
+  },
+  "transRestoreTitle": {
+    "message": "Click to restore original",
+    "description": "Tooltip for restoring the original text"
+  },
+  "transAction": {
+    "message": "Translate",
+    "description": "Translate button text"
+  },
+  "langZh": {
+    "message": "Simplified Chinese",
+    "description": "Target language name: Simplified Chinese"
+  },
+  "langEn": {
+    "message": "English",
+    "description": "Target language name: English"
+  },
+  "langJa": {
+    "message": "Japanese",
+    "description": "Target language name: Japanese"
+  },
+  "langKo": {
+    "message": "Korean",
+    "description": "Target language name: Korean"
+  },
+  "langFr": {
+    "message": "French",
+    "description": "Target language name: French"
+  },
+  "langDe": {
+    "message": "German",
+    "description": "Target language name: German"
+  },
+  "langEs": {
+    "message": "Spanish",
+    "description": "Target language name: Spanish"
+  },
+  "langRu": {
+    "message": "Russian",
+    "description": "Target language name: Russian"
+  },
+  "langPt": {
+    "message": "Portuguese",
+    "description": "Target language name: Portuguese"
+  },
+  "langIt": {
+    "message": "Italian",
+    "description": "Target language name: Italian"
+  },
+  "langAr": {
+    "message": "Arabic",
+    "description": "Target language name: Arabic"
+  },
+  "langHi": {
+    "message": "Hindi",
+    "description": "Target language name: Hindi"
+  },
+  "langTh": {
+    "message": "Thai",
+    "description": "Target language name: Thai"
+  },
+  "langVi": {
+    "message": "Vietnamese",
+    "description": "Target language name: Vietnamese"
+  },
+  "langId": {
+    "message": "Indonesian",
+    "description": "Target language name: Indonesian"
+  },
+  "langTr": {
+    "message": "Turkish",
+    "description": "Target language name: Turkish"
+  },
+  "langNl": {
+    "message": "Dutch",
+    "description": "Target language name: Dutch"
+  },
+  "langPl": {
+    "message": "Polish",
+    "description": "Target language name: Polish"
+  },
+  "langUk": {
+    "message": "Ukrainian",
+    "description": "Target language name: Ukrainian"
+  },
+  "popupDetecting": {
+    "message": "Checking current page…",
+    "description": "Initial status text in the popup"
+  },
+  "popupStatusUnsupported": {
+    "message": "Reading mode is not available on this page",
+    "description": "Popup status: page not supported"
+  },
+  "popupStatusOn": {
+    "message": "On · This page is in reading view",
+    "description": "Popup status: reading mode is on"
+  },
+  "popupStatusOff": {
+    "message": "Off",
+    "description": "Popup status: reading mode is off"
+  },
+  "popupEnter": {
+    "message": "Enter reading mode",
+    "description": "Popup button to enter reading mode"
+  },
+  "popupExit": {
+    "message": "Exit reading mode",
+    "description": "Popup button to exit reading mode"
+  },
+  "popupHintUnsupported": {
+    "message": "Not available on browser internal pages, extension stores, etc.",
+    "description": "Popup hint: page not supported"
+  },
+  "popupHintNoShortcut": {
+    "message": "Shortcut not assigned. Click Settings to bind one.",
+    "description": "Popup hint: shortcut not assigned"
+  },
+  "popupHintShortcut": {
+    "message": "Shortcut: $1",
+    "description": "Popup hint: current shortcut; $1 is the shortcut"
+  },
+  "popupShortcutUnassigned": {
+    "message": "Not assigned",
+    "description": "Placeholder when no shortcut is assigned"
+  },
+  "popupShortcutLabel": {
+    "message": "Shortcut",
+    "description": "Popup shortcut label"
+  },
+  "popupSettings": {
+    "message": "Settings",
+    "description": "Popup settings button"
+  },
+  "popupFooter": {
+    "message": "Adjust font size and theme at the top of the reading view; click ▾ to open translation and colors.",
+    "description": "Popup footer note"
+  },
+  "popupEnableFailed": {
+    "message": "Unable to enable reading mode on this page",
+    "description": "Popup hint: failed to enable"
+  },
+  "popupCopied": {
+    "message": "Address copied. Paste it into the address bar to open settings.",
+    "description": "Popup hint: shortcut settings address copied"
+  },
+  "popupOpenUrl": {
+    "message": "Open $1 in the address bar",
+    "description": "Popup hint: open the shortcut settings address manually; $1 is the URL"
+  }
+}

@@ -5,6 +5,33 @@
 (function () {
   'use strict';
 
+  /** 读取扩展界面文案，语言跟随浏览器界面语言；缺失时回退为 key */
+  function t(key, substitutions) {
+    try {
+      if (chrome.i18n && typeof chrome.i18n.getMessage === 'function') {
+        const message = chrome.i18n.getMessage(key, substitutions);
+        if (message) return message;
+      }
+    } catch (err) {
+      /* 扩展上下文失效时忽略 */
+    }
+    return key;
+  }
+
+  function applyI18n() {
+    try {
+      const lang = chrome.i18n && chrome.i18n.getUILanguage ? chrome.i18n.getUILanguage() : '';
+      if (lang) document.documentElement.lang = lang;
+    } catch (err) {
+      /* 忽略 */
+    }
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      el.textContent = t(el.getAttribute('data-i18n'));
+    });
+  }
+
+  applyI18n();
+
   const DEFAULT_SETTINGS = {
     fontSize: 18,
     theme: 'light',
@@ -37,14 +64,18 @@
   }
 
   function render() {
-    els.status.textContent = !supported ? '当前页面不支持阅读模式' : active ? '已开启 · 当前页面为无图阅读视图' : '未开启';
-    els.toggle.textContent = active ? '退出无图阅读模式' : '进入无图阅读模式';
+    els.status.textContent = !supported
+      ? t('popupStatusUnsupported')
+      : active
+        ? t('popupStatusOn')
+        : t('popupStatusOff');
+    els.toggle.textContent = active ? t('popupExit') : t('popupEnter');
     els.toggle.classList.toggle('is-active', active);
     els.toggle.disabled = !supported;
 
-    if (!supported) setHint('浏览器内部页面、扩展商店等页面无法使用');
-    else if (!shortcutLabel) setHint('快捷键未分配，请点“设置”重新绑定');
-    else setHint('快捷键：' + shortcutLabel);
+    if (!supported) setHint(t('popupHintUnsupported'));
+    else if (!shortcutLabel) setHint(t('popupHintNoShortcut'));
+    else setHint(t('popupHintShortcut', [shortcutLabel]));
   }
 
   async function loadSettings() {
@@ -64,7 +95,7 @@
     } catch (err) {
       shortcutLabel = '';
     }
-    els.shortcutValue.textContent = shortcutLabel || '未分配';
+    els.shortcutValue.textContent = shortcutLabel || t('popupShortcutUnassigned');
   }
 
   async function queryStatus() {
@@ -99,7 +130,7 @@
         await new Promise((resolve) => setTimeout(resolve, 120));
         result = await chrome.tabs.sendMessage(tab.id, { type: 'ifr:toggle', settings });
       } catch (injectErr) {
-        setHint('无法在此页面启用阅读模式');
+        setHint(t('popupEnableFailed'));
         els.toggle.disabled = false;
         return;
       }
@@ -120,9 +151,9 @@
     const url = 'edge://extensions/shortcuts';
     try {
       await navigator.clipboard.writeText(url);
-      setHint('已复制地址，粘贴到地址栏打开设置');
+      setHint(t('popupCopied'));
     } catch (err) {
-      setHint('请在地址栏打开 ' + url);
+      setHint(t('popupOpenUrl', [url]));
     }
   });
 
